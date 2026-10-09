@@ -45,12 +45,16 @@ interface BannerFormProps {
 }
 
 export default function BannerForm({ initialData, onClose }: BannerFormProps) {
-  const [name, setName] = useState(initialData?.name || '');
+  const [name, setName] = useState(initialData?.name || initialData?.title || '');
+  const [overlayTitle, setOverlayTitle] = useState(initialData?.overlayTitle || '');
+  const [subtitle, setSubtitle] = useState(initialData?.subtitle || '');
+  const [ctaText, setCtaText] = useState(initialData?.ctaText || '');
+  const [ctaSecondary, setCtaSecondary] = useState(initialData?.ctaSecondary || '');
   const [targetUrl, setTargetUrl] = useState(initialData?.targetUrl || '');
   const [imageUrl, setImageUrl] = useState(initialData?.imageUrl || '');
   const [actionType, setActionType] = useState(initialData?.actionType || 'NONE');
   const [actionValue, setActionValue] = useState(initialData?.actionValue || '');
-  const [displayOrder, setDisplayOrder] = useState(initialData?.displayOrder || 0);
+  const [displayOrder, setDisplayOrder] = useState(initialData?.displayOrder || 1);
   const [isActive, setIsActive] = useState(initialData?.isActive ?? true);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -151,6 +155,10 @@ export default function BannerForm({ initialData, onClose }: BannerFormProps) {
         const fd = new FormData();
         fd.append('title', name.trim());
         fd.append('name', name.trim());
+        if (overlayTitle.trim()) fd.append('overlayTitle', overlayTitle.trim());
+        if (subtitle.trim()) fd.append('subtitle', subtitle.trim());
+        if (ctaText.trim()) fd.append('ctaText', ctaText.trim());
+        if (ctaSecondary.trim()) fd.append('ctaSecondary', ctaSecondary.trim());
         if (targetUrl.trim()) fd.append('targetUrl', targetUrl.trim());
         fd.append('position', String(displayOrder));
         fd.append('displayOrder', String(displayOrder));
@@ -163,15 +171,19 @@ export default function BannerForm({ initialData, onClose }: BannerFormProps) {
         body = fd;
       } else {
         body = {
-        title: name.trim(),
-        name: name.trim(),
-        imageUrl: finalImageUrl,
-        targetUrl: targetUrl.trim() || undefined,
-        position: displayOrder,
-        displayOrder,
-        order: displayOrder,
-        active: isActive,
-        isActive,
+          title: name.trim(),
+          name: name.trim(),
+          overlayTitle: overlayTitle.trim(),
+          subtitle: subtitle.trim(),
+          ctaText: ctaText.trim(),
+          ctaSecondary: ctaSecondary.trim(),
+          imageUrl: finalImageUrl,
+          targetUrl: targetUrl.trim() || undefined,
+          position: displayOrder,
+          displayOrder,
+          order: displayOrder,
+          active: isActive,
+          isActive,
         };
       }
 
@@ -193,107 +205,10 @@ export default function BannerForm({ initialData, onClose }: BannerFormProps) {
   };
 
   return (
-    <Box
-      component="form"
-      onSubmit={handleSubmit}
-      sx={{
-        mt: { xs: 1, sm: 2 },
-        maxWidth: '100%',
-        px: { xs: 0.5, sm: 1, md: 2 },
-      }}
-    >
-      <Stack spacing={{ xs: 2, sm: 2.5, md: 3 }}>
-        {/* Banner Name */}
+    <Box component="form" onSubmit={handleSubmit} sx={{ p: { xs: 2, sm: 3 } }}>
+      <Stack spacing={{ xs: 2, sm: 2.5 }}>
         <TextField
-          label="Banner Name *"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          fullWidth
-          required
-          autoFocus
-          placeholder="e.g., Summer Sale 2024"
-          sx={{
-            '& .MuiInputBase-root': {
-              borderRadius: { xs: 1.5, sm: 2 },
-              fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
-            },
-          }}
-        />
-
-        {/* Target URL */}
-        <TextField
-          label="Target URL"
-          value={targetUrl}
-          onChange={(e) => setTargetUrl(e.target.value)}
-          fullWidth
-          placeholder="e.g., /category/electronics or https://example.com"
-          helperText="Where users go when they click the banner"
-          sx={{
-            '& .MuiInputBase-root': {
-              borderRadius: { xs: 1.5, sm: 2 },
-              fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
-            },
-            '& .MuiFormHelperText-root': {
-              fontSize: { xs: '0.7rem', sm: '0.75rem' },
-            },
-          }}
-        />
- 
-        {/* Action Type Selector */}
-        <FormControl fullWidth sx={{ mb: 2 }}>
-          <InputLabel id="action-type-label">Action Type</InputLabel>
-          <Select
-            labelId="action-type-label"
-            value={actionType}
-            label="Action Type"
-            onChange={(e) => {
-              setActionType(e.target.value);
-              setActionValue(''); // Reset value when type changes
-            }}
-            sx={{ borderRadius: { xs: 1.5, sm: 2 } }}
-          >
-            <MenuItem value="NONE">None (No Click Action)</MenuItem>
-            <MenuItem value="CATEGORY">Category (Redirect to Category)</MenuItem>
-            <MenuItem value="PRODUCT">Product (Redirect to Product Details)</MenuItem>
-            <MenuItem value="OFFER">Offers Page</MenuItem>
-            <MenuItem value="EXTERNAL">External Link (WebView)</MenuItem>
-          </Select>
-        </FormControl>
-
-        {/* Action Value Selector */}
-        {actionType === 'CATEGORY' && (
-          <CategorySelector 
-            value={actionValue} 
-            onChange={setActionValue} 
-          />
-        )}
-
-        {actionType === 'PRODUCT' && (
-          <ProductSelector 
-            value={actionValue} 
-            onChange={setActionValue} 
-          />
-        )}
-
-        {actionType === 'EXTERNAL' && (
-          <TextField
-            label="External URL"
-            value={actionValue}
-            onChange={(e) => setActionValue(e.target.value)}
-            fullWidth
-            placeholder="https://example.com"
-            helperText="Full URL for external navigation"
-            sx={{
-              '& .MuiInputBase-root': {
-                borderRadius: { xs: 1.5, sm: 2 },
-              },
-            }}
-          />
-        )}
-
-        {/* Display Order */}
-        <TextField
-          label="Display Order"
+          label="Display Order / Position"
           type="number"
           value={displayOrder}
           onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import PublicRoute from './PublicRoute';
 import WithAuthLayout from '@layouts/WithAuthLayout';
@@ -46,7 +46,40 @@ const Loader: React.FC = () => (
 const AppRouter: React.FC = () => {
   return (
     <>
-      <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: '#ffffff',
+            color: '#0f172a',
+            border: '1.5px solid #22c55e',
+            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.08)',
+            borderRadius: '50px',
+            padding: '10px 18px',
+            fontWeight: 700,
+            fontSize: '0.875rem',
+          },
+          success: {
+            style: {
+              border: '1.5px solid #22c55e',
+            },
+            iconTheme: {
+              primary: '#22c55e',
+              secondary: '#ffffff',
+            },
+          },
+          error: {
+            style: {
+              border: '1.5px solid #ef4444',
+            },
+            iconTheme: {
+              primary: '#ef4444',
+              secondary: '#ffffff',
+            },
+          },
+        }}
+      />
       <Suspense fallback={<Loader />}>
         <Routes>
           {/* Public Routes */}
@@ -78,6 +111,7 @@ const AppRouter: React.FC = () => {
               <Route path="/products" element={<ProductList />} />
               <Route path="/buyer-management" element={<Users />} />
               <Route path="/rfq-management" element={<RfqManagementPage />} />
+              <Route path="/rfq" element={<Navigate to="/rfq-management" replace />} />
               <Route path="/users" element={<Users />} />
               <Route path="/profile" element={<ProfilePage />} />
 

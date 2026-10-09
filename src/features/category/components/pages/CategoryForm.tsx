@@ -120,7 +120,11 @@ export default function CategoryForm({ initialData, onSave, onClose }: Props) {
               type="number"
               value={displayOrder}
               onChange={(e) => setDisplayOrder(Number(e.target.value))}
+              onWheel={(e) => (e.target as HTMLInputElement).blur()}
               fullWidth
+              inputProps={{
+                onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -132,6 +136,13 @@ export default function CategoryForm({ initialData, onSave, onClose }: Props) {
                 '& .MuiOutlinedInput-root': {
                   borderRadius: 3,
                 },
+                '& input[type=number]': {
+                  MozAppearance: 'textfield',
+                },
+                '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button': {
+                  WebkitAppearance: 'none',
+                  margin: 0,
+                },
               }}
             />
             <TextField
@@ -139,7 +150,11 @@ export default function CategoryForm({ initialData, onSave, onClose }: Props) {
               type="number"
               value={discount}
               onChange={(e) => setDiscount(Number(e.target.value))}
+              onWheel={(e) => (e.target as HTMLInputElement).blur()}
               fullWidth
+              inputProps={{
+                onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+              }}
               InputProps={{
                 endAdornment: (
                   <InputAdornment position="end">
@@ -150,6 +165,13 @@ export default function CategoryForm({ initialData, onSave, onClose }: Props) {
               sx={{
                 '& .MuiOutlinedInput-root': {
                   borderRadius: 3,
+                },
+                '& input[type=number]': {
+                  MozAppearance: 'textfield',
+                },
+                '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button': {
+                  WebkitAppearance: 'none',
+                  margin: 0,
                 },
               }}
             />

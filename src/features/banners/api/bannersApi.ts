@@ -4,6 +4,10 @@ export interface Banner {
   id?: number;
   name: string;
   title?: string;
+  overlayTitle?: string;
+  subtitle?: string;
+  ctaText?: string;
+  ctaSecondary?: string;
   imageUrl: string;
   videoUrl?: string;
   targetUrl?: string;
@@ -12,7 +16,7 @@ export interface Banner {
   isActive: boolean;
   active?: boolean;
   displayOrder: number;
-  targetApp?: 'CUSTOMER' | 'DELIVERY' | 'BOTH' | string;
+  targetApp?: 'CUSTOMER' | 'BOTH' | string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -23,6 +27,10 @@ export interface BannerPayload {
   targetUrl?: string;
   position?: number;
   active?: boolean;
+  overlayTitle?: string;
+  subtitle?: string;
+  ctaText?: string;
+  ctaSecondary?: string;
 }
 
 export const bannersApi = baseApiWithAuth.injectEndpoints({
@@ -67,10 +75,16 @@ export const bannersApi = baseApiWithAuth.injectEndpoints({
             img = `${base}/${img.replace(/^\/+/, '')}`;
           }
           const isActive = banner.isActive ?? banner.active ?? true;
+          const name = banner.name ?? banner.title ?? '';
+
           return {
             ...banner,
-            name: banner.name ?? banner.title ?? '',
-            title: banner.title ?? banner.name ?? '',
+            name,
+            title: banner.title ?? name,
+            overlayTitle: banner.overlayTitle ?? undefined,
+            subtitle: banner.subtitle ?? undefined,
+            ctaText: banner.ctaText ?? undefined,
+            ctaSecondary: banner.ctaSecondary ?? undefined,
             imageUrl: img,
             isActive,
             active: isActive,
@@ -110,12 +124,51 @@ export const bannersApi = baseApiWithAuth.injectEndpoints({
     }),
     
     // Admin: Toggle Banner Status
-    toggleBannerStatus: builder.mutation<any, { id: number; isActive: boolean }>({
-      query: ({ id, isActive }) => ({
-        url: `/api/admin/banners/${id}/status`,
-        method: 'PATCH',
-        body: { active: isActive },
-      }),
+    toggleBannerStatus: builder.mutation<any, { id: number; isActive?: boolean; active?: boolean }>({
+      async queryFn({ id, isActive, active }, _api, _extraOptions, fetchWithBQ) {
+        const activeVal = isActive !== undefined ? isActive : active;
+        const body = { active: activeVal };
+
+        // Primary: PATCH /api/admin/banners/{id}/status
+        let res = await fetchWithBQ({
+          url: `/api/admin/banners/${id}/status`,
+          method: 'PATCH',
+          body,
+        });
+        if (!res.error) return { data: res.data };
+
+        // Fallback 1: PUT /api/admin/banners/{id}/status
+        if (res.error.status === 404 || res.error.status === 405) {
+          res = await fetchWithBQ({
+            url: `/api/admin/banners/${id}/status`,
+            method: 'PUT',
+            body,
+          });
+          if (!res.error) return { data: res.data };
+        }
+
+        // Fallback 2: PATCH /api/banners/{id}/status
+        if (res.error.status === 404 || res.error.status === 405) {
+          res = await fetchWithBQ({
+            url: `/api/banners/${id}/status`,
+            method: 'PATCH',
+            body,
+          });
+          if (!res.error) return { data: res.data };
+        }
+
+        // Fallback 3: PUT /api/admin/banners/{id}
+        if (res.error.status === 404 || res.error.status === 405) {
+          res = await fetchWithBQ({
+            url: `/api/admin/banners/${id}`,
+            method: 'PUT',
+            body: { active: activeVal, isActive: activeVal },
+          });
+          if (!res.error) return { data: res.data };
+        }
+
+        return { error: res.error };
+      },
       invalidatesTags: ['Banners' as any],
     }),
     

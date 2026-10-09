@@ -55,12 +55,16 @@ import { useAppTheme } from '../../../contexts/ThemeContext';
 
 interface BannerFormData {
   name: string;
+  overlayTitle: string;
+  subtitle: string;
+  ctaText: string;
+  ctaSecondary: string;
   targetUrl: string;
   imageUrl: string;
   actionType: string;
   actionValue: string;
   displayOrder: number;
-  targetApp: 'CUSTOMER' | 'DELIVERY' | 'BOTH';
+  targetApp: 'CUSTOMER' | 'BOTH';
   image: File | null;
   video: File | null;
 }
@@ -71,7 +75,7 @@ export default function BannersPage() {
   const { handleError } = useErrorHandler();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
-  const [filterApp, setFilterApp] = useState<'all' | 'CUSTOMER' | 'DELIVERY' | 'BOTH'>('all');
+  const [filterApp, setFilterApp] = useState<'all' | 'CUSTOMER' | 'BOTH'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -80,6 +84,10 @@ export default function BannersPage() {
 
   const [formData, setFormData] = useState<BannerFormData>({
     name: '',
+    overlayTitle: '',
+    subtitle: '',
+    ctaText: 'Shop Now',
+    ctaSecondary: 'Explore Categories',
     targetUrl: '',
     imageUrl: '',
     actionType: 'NONE',
@@ -144,6 +152,10 @@ export default function BannersPage() {
     setEditingBanner(null);
     setFormData({
       name: '',
+      overlayTitle: '',
+      subtitle: '',
+      ctaText: '',
+      ctaSecondary: '',
       targetUrl: '',
       imageUrl: '',
       actionType: 'NONE',
@@ -161,13 +173,17 @@ export default function BannersPage() {
   const handleOpenEdit = (banner: Banner) => {
     setEditingBanner(banner);
     setFormData({
-      name: banner.name,
+      name: banner.name || banner.title || '',
+      overlayTitle: banner.overlayTitle || '',
+      subtitle: banner.subtitle || '',
+      ctaText: banner.ctaText || '',
+      ctaSecondary: banner.ctaSecondary || '',
       targetUrl: banner.targetUrl || '',
       imageUrl: banner.imageUrl || '',
       actionType: banner.actionType || 'NONE',
       actionValue: banner.actionValue || '',
       displayOrder: banner.displayOrder,
-      targetApp: (banner.targetApp as 'CUSTOMER' | 'DELIVERY' | 'BOTH') || 'CUSTOMER',
+      targetApp: (banner.targetApp as 'CUSTOMER' | 'BOTH') || 'CUSTOMER',
       image: null,
       video: null,
     });
@@ -232,6 +248,10 @@ export default function BannersPage() {
       const fd = new FormData();
       fd.append('title', formData.name.trim());
       fd.append('name', formData.name.trim());
+      if (formData.overlayTitle.trim()) fd.append('overlayTitle', formData.overlayTitle.trim());
+      if (formData.subtitle.trim()) fd.append('subtitle', formData.subtitle.trim());
+      if (formData.ctaText.trim()) fd.append('ctaText', formData.ctaText.trim());
+      if (formData.ctaSecondary.trim()) fd.append('ctaSecondary', formData.ctaSecondary.trim());
       if (formData.targetUrl.trim()) fd.append('targetUrl', formData.targetUrl.trim());
       fd.append('position', String(formData.displayOrder));
       fd.append('displayOrder', String(formData.displayOrder));
@@ -245,15 +265,19 @@ export default function BannersPage() {
       body = fd;
     } else {
       body = {
-      title: formData.name.trim(),
-      name: formData.name.trim(),
-      imageUrl: finalImageUrl,
-      targetUrl: formData.targetUrl.trim() || undefined,
-      position: Number(formData.displayOrder),
-      displayOrder: Number(formData.displayOrder),
-      order: Number(formData.displayOrder),
-      active: editingBanner ? (editingBanner.active ?? editingBanner.isActive ?? true) : true,
-      isActive: editingBanner ? (editingBanner.active ?? editingBanner.isActive ?? true) : true,
+        title: formData.name.trim(),
+        name: formData.name.trim(),
+        overlayTitle: formData.overlayTitle.trim(),
+        subtitle: formData.subtitle.trim(),
+        ctaText: formData.ctaText.trim(),
+        ctaSecondary: formData.ctaSecondary.trim(),
+        imageUrl: finalImageUrl,
+        targetUrl: formData.targetUrl.trim() || undefined,
+        position: Number(formData.displayOrder),
+        displayOrder: Number(formData.displayOrder),
+        order: Number(formData.displayOrder),
+        active: editingBanner ? (editingBanner.active ?? editingBanner.isActive ?? true) : true,
+        isActive: editingBanner ? (editingBanner.active ?? editingBanner.isActive ?? true) : true,
       };
     }
 
@@ -274,7 +298,7 @@ export default function BannersPage() {
 
   const handleToggleStatus = async (id: number, currentStatus: boolean) => {
     try {
-      await toggleStatus({ id, active: !currentStatus }).unwrap();
+      await toggleStatus({ id, isActive: !currentStatus, active: !currentStatus }).unwrap();
       toast.success(`Banner ${!currentStatus ? 'activated' : 'deactivated'} successfully`);
     } catch (err: any) {
       toast.error(err.message || 'Failed to update status');
@@ -335,22 +359,6 @@ export default function BannersPage() {
             }}
           >
             <Box sx={{ display: 'grid', gap: 2 }}>
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={1.2}
-                useFlexGap
-                sx={{ display: 'none' }}
-              >
-                <GlassBadge statusColor={theme.palette.primary.main}>
-                  {filteredBanners.length} visible in current filter
-                </GlassBadge>
-                <GlassBadge statusColor={theme.palette.success.main}>
-                  {activeCount} active creatives
-                </GlassBadge>
-                <GlassBadge statusColor={theme.palette.info.main}>
-                  {videoCount} video banners
-                </GlassBadge>
-              </Stack>
               <Typography
                 variant="h5"
                 sx={{
@@ -362,31 +370,7 @@ export default function BannersPage() {
               >
                 Better banner alignment and cleaner management controls
               </Typography>
-              <Typography
-                color="text.secondary"
-                sx={{
-                  mt: 1,
-                  maxWidth: 720,
-                  fontSize: { xs: '0.95rem', md: '1rem' },
-                  lineHeight: 1.7,
-                  display: 'none',
-                }}
-              >
-                {filteredBanners.length} banners • Manage your app banners
-              </Typography>
             </Box>
-            <Typography
-              color="text.secondary"
-              sx={{
-                maxWidth: 720,
-                fontSize: { xs: '0.95rem', md: '1rem' },
-                lineHeight: 1.7,
-                display: 'none',
-              }}
-            >
-              The banner library now fills the page more naturally, so even a small number of
-              creatives still looks polished instead of leaving awkward empty space.
-            </Typography>
             <Box sx={{ display: 'grid', gap: 1.5 }}>
               <Button
                 variant="contained"
@@ -428,9 +412,19 @@ export default function BannersPage() {
                       background: isDark
                         ? `linear-gradient(180deg, ${alpha(item.tone, 0.12)} 0%, rgba(15,23,42,0.72) 100%)`
                         : `linear-gradient(180deg, rgba(255,255,255,0.92) 0%, ${alpha(item.tone, 0.08)} 100%)`,
+                      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                      cursor: 'pointer',
+                      '&:hover': {
+                        transform: 'translateY(-3px)',
+                        borderColor: item.tone,
+                        boxShadow: `0 10px 24px -4px ${alpha(item.tone, isDark ? 0.45 : 0.25)}`,
+                        background: isDark
+                          ? `linear-gradient(180deg, ${alpha(item.tone, 0.22)} 0%, rgba(15,23,42,0.88) 100%)`
+                          : `linear-gradient(180deg, rgba(255,255,255,1) 0%, ${alpha(item.tone, 0.14)} 100%)`,
+                      },
                     }}
                   >
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>
                       {item.label}
                     </Typography>
                     <Typography variant="h5" sx={{ mt: 0.4, fontWeight: 800, color: item.tone }}>
@@ -492,115 +486,150 @@ export default function BannersPage() {
             sx={{
               display: 'flex',
               flexWrap: 'wrap',
-              gap: 1,
+              gap: 1.5,
+              alignItems: 'center',
               justifyContent: { xl: 'flex-end' },
             }}
           >
             {/* Status filter */}
-            <Box
-              sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: { lg: 'flex-end' } }}
-            >
-              {(['all', 'active', 'inactive'] as const).map((status) => (
-                <Button
-                  key={status}
-                  size="small"
-                  variant={filterStatus === status ? 'contained' : 'outlined'}
-                  onClick={() => setFilterStatus(status)}
-                  sx={{ borderRadius: 999, fontWeight: 700, px: 2 }}
-                >
-                  {status.charAt(0).toUpperCase() + status.slice(1)}
-                </Button>
-              ))}
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {(['all', 'active', 'inactive'] as const).map((status) => {
+                const isActive = filterStatus === status;
+                return (
+                  <Button
+                    key={status}
+                    size="small"
+                    onClick={() => setFilterStatus(status)}
+                    sx={{
+                      borderRadius: 999,
+                      textTransform: 'capitalize',
+                      px: 2.2,
+                      py: 0.6,
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      transition: 'all 0.2s ease',
+                      ...(isActive
+                        ? {
+                            background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                            color: '#ffffff',
+                            boxShadow: '0 4px 14px rgba(99, 102, 241, 0.35)',
+                          }
+                        : {
+                            background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(241,245,249,0.8)',
+                            color: isDark ? '#94a3b8' : '#64748b',
+                            '&:hover': {
+                              background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(226,232,240,1)',
+                            },
+                          }),
+                    }}
+                  >
+                    {status}
+                  </Button>
+                );
+              })}
             </Box>
 
             {/* Target App filter */}
-            <Box
-              sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: { lg: 'flex-end' } }}
-            >
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
               {(
                 [
-                  { value: 'all', label: 'All Apps', color: '#6366f1' },
-                  { value: 'CUSTOMER', label: 'Customer', color: '#b45309' },
-                  { value: 'DELIVERY', label: 'Delivery', color: '#059669' },
-                  { value: 'BOTH', label: 'Both', color: '#4f46e5' },
+                  { value: 'all', label: 'All Apps' },
+                  { value: 'CUSTOMER', label: 'Customer' },
+                  { value: 'BOTH', label: 'Both' },
                 ] as const
-              ).map(({ value, label, color }) => (
-                <Button
-                  key={value}
-                  size="small"
-                  variant={filterApp === value ? 'contained' : 'outlined'}
-                  onClick={() => setFilterApp(value)}
-                  sx={{
-                    borderRadius: 999,
-                    fontWeight: 700,
-                    px: 2,
-                    ...(filterApp === value
-                      ? { background: color, '&:hover': { background: color } }
-                      : { color, borderColor: color }),
-                  }}
-                >
-                  {label}
-                </Button>
-              ))}
+              ).map((app) => {
+                const isActive = filterApp === app.value;
+                return (
+                  <Button
+                    key={app.value}
+                    size="small"
+                    onClick={() => setFilterApp(app.value)}
+                    sx={{
+                      borderRadius: 999,
+                      textTransform: 'none',
+                      px: 2.2,
+                      py: 0.6,
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      transition: 'all 0.2s ease',
+                      ...(isActive
+                        ? {
+                            background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                            color: '#ffffff',
+                            boxShadow: '0 4px 14px rgba(99, 102, 241, 0.35)',
+                          }
+                        : {
+                            background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(241,245,249,0.8)',
+                            color: isDark ? '#94a3b8' : '#64748b',
+                            border: `1px solid ${app.value === 'CUSTOMER' ? 'rgba(245,158,11,0.3)' : app.value === 'BOTH' ? 'rgba(99,102,241,0.3)' : 'transparent'}`,
+                            '&:hover': {
+                              background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(226,232,240,1)',
+                            },
+                          }),
+                    }}
+                  >
+                    {app.label}
+                  </Button>
+                );
+              })}
             </Box>
           </Box>
         </Box>
       </motion.div>
 
-      {/* Banners Grid */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.15 }}
+        transition={{ duration: 0.5, delay: 0.2 }}
       >
         <GlassCard sx={{ p: { xs: 2, md: 3 }, display: 'grid', gap: 2.5 }}>
-          {filteredBanners.length === 0 ? (
-            <EmptyState
-              type={search ? 'not-found' : 'empty'}
-              title={search ? 'No banners found' : 'No banners yet'}
-              description={
-                search ? `No results for "${search}"` : 'Create your first banner to get started'
-              }
-              actionLabel={!search ? 'Create Banner' : undefined}
-              onAction={!search ? handleOpenCreate : undefined}
-            />
-          ) : (
-            <>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 1.5,
-                }}
-              >
-                <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    Creative Library
-                  </Typography>
-                  <Typography color="text.secondary" sx={{ mt: 0.4 }}>
-                    Showing {filteredBanners.length} of {banners.length} banners
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                  <GlassBadge statusColor={theme.palette.success.main}>
-                    {activeCount} active
-                  </GlassBadge>
-                  <GlassBadge statusColor={theme.palette.info.main}>
-                    {linkedCount} linked
-                  </GlassBadge>
-                  <GlassBadge statusColor={theme.palette.warning.main}>
-                    {videoCount} video
-                  </GlassBadge>
-                </Stack>
+        {filteredBanners.length === 0 ? (
+          <EmptyState
+            type={search ? 'not-found' : 'empty'}
+            title={search ? 'No banners found' : 'No banners yet'}
+            description={
+              search ? `No results for "${search}"` : 'Create your first banner to get started'
+            }
+            actionLabel={!search ? 'Create Banner' : undefined}
+            onAction={!search ? handleOpenCreate : undefined}
+          />
+        ) : (
+          <>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1.5,
+              }}
+            >
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                  Creative Library
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.4 }}>
+                  Showing {filteredBanners.length} of {banners.length} banners
+                </Typography>
               </Box>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                <GlassBadge statusColor={theme.palette.success.main}>
+                  {activeCount} active
+                </GlassBadge>
+                <GlassBadge statusColor={theme.palette.info.main}>
+                  {linkedCount} linked
+                </GlassBadge>
+                <GlassBadge statusColor={theme.palette.warning.main}>
+                  {videoCount} video
+                </GlassBadge>
+              </Stack>
+            </Box>
 
               <Box
                 sx={{
                   display: 'grid',
                   gap: 2.5,
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(320px, 1fr))' },
                 }}
               >
                 <AnimatePresence mode="popLayout">
@@ -618,23 +647,30 @@ export default function BannersPage() {
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
-                            borderRadius: 4.5,
+                            borderRadius: 3,
                             overflow: 'hidden',
                             boxShadow: isDark
-                              ? '0 18px 36px rgba(2,8,23,0.26)'
-                              : '0 12px 28px rgba(15,23,42,0.08)',
+                              ? '0 12px 28px rgba(2,8,23,0.32)'
+                              : '0 8px 24px rgba(15,23,42,0.06)',
                             position: 'relative',
+                            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                             background: isDark
                               ? 'linear-gradient(180deg, rgba(30,41,59,0.92) 0%, rgba(15,23,42,0.9) 100%)'
                               : 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.98) 100%)',
                             border: `1px solid ${alpha(
-                              banner.isActive ? theme.palette.primary.main : '#4f46e5',
-                              isDark ? 0.2 : 0.08,
+                              banner.isActive ? theme.palette.primary.main : '#94a3b8',
+                              isDark ? 0.22 : 0.12,
                             )}`,
+                            '&:hover': {
+                              transform: 'translateY(-4px)',
+                              boxShadow: isDark
+                                ? '0 20px 40px rgba(2,8,23,0.48)'
+                                : '0 16px 36px rgba(15,23,42,0.12)',
+                            },
                           }}
                         >
                           {/* Media Preview */}
-                          <Box sx={{ position: 'relative', aspectRatio: '16 / 10' }}>
+                          <Box sx={{ position: 'relative', aspectRatio: '16 / 10', overflow: 'hidden' }}>
                             <CardMedia
                               component={banner.videoUrl ? 'video' : 'img'}
                               src={banner.videoUrl || banner.imageUrl}
@@ -647,27 +683,119 @@ export default function BannersPage() {
                               }}
                               controls={!!banner.videoUrl}
                             />
+                            {/* Dark Gradient Overlay for Text */}
+                            <Box
+                              sx={{
+                                position: 'absolute',
+                                inset: 0,
+                                background:
+                                  'linear-gradient(to top, rgba(15,23,42,0.94) 0%, rgba(15,23,42,0.6) 55%, rgba(0,0,0,0.15) 100%)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'flex-end',
+                                p: 2,
+                                zIndex: 1,
+                                pointerEvents: 'none',
+                              }}
+                            >
+                              <Typography
+                                variant="subtitle1"
+                                sx={{
+                                  fontWeight: 800,
+                                  color: '#ffffff',
+                                  fontSize: { xs: '0.875rem', sm: '1.025rem' },
+                                  lineHeight: 1.25,
+                                  textShadow: '0 2px 8px rgba(0,0,0,0.8)',
+                                  mb: banner.subtitle ? 0.5 : 1,
+                                }}
+                              >
+                                {banner.overlayTitle || banner.name || banner.title}
+                              </Typography>
+
+                              {banner.subtitle && (
+                                <Typography
+                                  variant="body2"
+                                  sx={{
+                                    color: 'rgba(255, 255, 255, 0.92)',
+                                    fontSize: { xs: '0.7rem', sm: '0.775rem' },
+                                    lineHeight: 1.3,
+                                    textShadow: '0 1px 4px rgba(0,0,0,0.7)',
+                                    mb: 1.25,
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                  }}
+                                >
+                                  {banner.subtitle}
+                                </Typography>
+                              )}
+
+                              {(banner.ctaText || banner.ctaSecondary) && (
+                                <Stack direction="row" spacing={1} sx={{ pointerEvents: 'auto' }}>
+                                  {banner.ctaText && (
+                                    <Box
+                                      sx={{
+                                        px: 1.5,
+                                        py: 0.4,
+                                        borderRadius: 999,
+                                        background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                                        color: '#ffffff',
+                                        fontWeight: 700,
+                                        fontSize: '0.7rem',
+                                        boxShadow: '0 4px 12px rgba(79, 70, 229, 0.4)',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                      }}
+                                    >
+                                      {banner.ctaText}
+                                    </Box>
+                                  )}
+                                  {banner.ctaSecondary && (
+                                    <Box
+                                      sx={{
+                                        px: 1.5,
+                                        py: 0.4,
+                                        borderRadius: 999,
+                                        background: 'rgba(255, 255, 255, 0.22)',
+                                        backdropFilter: 'blur(8px)',
+                                        color: '#ffffff',
+                                        fontWeight: 700,
+                                        fontSize: '0.7rem',
+                                        border: '1px solid rgba(255, 255, 255, 0.4)',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                      }}
+                                    >
+                                      {banner.ctaSecondary}
+                                    </Box>
+                                  )}
+                                </Stack>
+                              )}
+                            </Box>
+
                             <Chip
                               label={banner.videoUrl ? 'Video' : 'Image'}
                               size="small"
                               sx={{
                                 position: 'absolute',
-                                top: 16,
-                                left: 32,
-                                minWidth: banner.videoUrl ? 58 : 64,
-                                height: 30,
+                                top: 14,
+                                left: 14,
+                                height: 26,
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                borderRadius: 999,
-                                background: 'rgba(15,23,42,0.68)',
+                                borderRadius: '8px',
+                                px: 1.25,
+                                background: 'rgba(15,23,42,0.85)',
+                                backdropFilter: 'blur(8px)',
                                 color: 'white',
                                 fontWeight: 700,
-                                lineHeight: 1,
-                                whiteSpace: 'nowrap',
-                                zIndex: 1,
+                                fontSize: '0.725rem',
+                                border: '1px solid rgba(255,255,255,0.18)',
+                                zIndex: 2,
                                 '& .MuiChip-label': {
-                                  px: 0,
+                                  px: 0.75,
                                 },
                               }}
                             />
@@ -676,95 +804,80 @@ export default function BannersPage() {
                               size="small"
                               sx={{
                                 position: 'absolute',
-                                top: 16,
-                                right: 32,
-                                minWidth: banner.isActive ? 76 : 86,
-                                height: 30,
+                                top: 14,
+                                right: 14,
+                                height: 26,
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                borderRadius: 999,
+                                borderRadius: '8px',
                                 px: 1.25,
                                 background: banner.isActive
-                                  ? 'rgba(34, 197, 94, 0.9)'
-                                  : 'rgba(156, 163, 175, 0.9)',
+                                  ? 'rgba(16,185,129,0.92)'
+                                  : 'rgba(100,116,139,0.92)',
+                                backdropFilter: 'blur(8px)',
                                 color: 'white',
                                 fontWeight: 700,
-                                lineHeight: 1,
-                                whiteSpace: 'nowrap',
-                                zIndex: 1,
+                                fontSize: '0.725rem',
+                                border: '1px solid rgba(255,255,255,0.22)',
+                                zIndex: 2,
                                 '& .MuiChip-label': {
-                                  px: 0,
+                                  px: 0.75,
                                 },
                               }}
                             />
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                position: 'absolute',
-                                bottom: 16,
-                                left: 16,
-                                background: 'rgba(0,0,0,0.6)',
-                                color: 'white',
-                                px: 1,
-                                py: 0.5,
-                                borderRadius: 999,
-                                fontWeight: 600,
-                              }}
-                            >
-                              Order: {banner.displayOrder}
-                            </Typography>
                           </Box>
 
-                          {/* Content */}
-                          <Box sx={{ p: 2.25, display: 'grid', gap: 1.5, flex: 1 }}>
-                            <Typography variant="subtitle1" fontWeight={800} noWrap>
-                              {banner.name}
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              color={banner.targetUrl ? 'primary' : 'text.secondary'}
-                              sx={{ display: 'block', mt: -0.5 }}
-                              noWrap
-                            >
-                              {banner.targetUrl || 'No target URL provided'}
-                            </Typography>
+                          <Box sx={{ p: 2.25, display: 'flex', flexDirection: 'column', gap: 1.5, flexGrow: 1 }}>
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography variant="subtitle1" fontWeight={700} noWrap sx={{ fontSize: '1rem' }}>
+                                {banner.name || banner.title}
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                color={banner.targetUrl ? 'primary.main' : 'text.secondary'}
+                                sx={{ display: 'block', mt: 0.25, fontSize: '0.825rem' }}
+                                noWrap
+                              >
+                                {banner.targetUrl || 'No target URL provided'}
+                              </Typography>
+                            </Box>
 
-                            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 'auto' }}>
                               {getActionChipLabel(banner) ? (
                                 <Chip
                                   label={getActionChipLabel(banner)}
                                   size="small"
                                   variant="outlined"
                                   color="secondary"
-                                  sx={{ borderRadius: 999, height: 24, maxWidth: '100%' }}
+                                  sx={{ borderRadius: '6px', height: 24, fontSize: '0.75rem', fontWeight: 600 }}
                                 />
                               ) : null}
                               <Chip
                                 label={
-                                  banner.targetApp === 'DELIVERY'
-                                    ? 'Delivery App'
-                                    : banner.targetApp === 'BOTH'
-                                      ? 'Both Apps'
-                                      : 'Customer App'
+                                  banner.targetApp === 'BOTH'
+                                    ? 'Both Apps'
+                                    : 'Customer App'
                                 }
                                 size="small"
                                 sx={{
-                                  borderRadius: 999,
+                                  borderRadius: '6px',
                                   height: 24,
                                   fontWeight: 700,
+                                  fontSize: '0.75rem',
                                   background:
-                                    banner.targetApp === 'DELIVERY'
-                                      ? 'rgba(16,185,129,0.12)'
-                                      : banner.targetApp === 'BOTH'
-                                        ? 'rgba(99,102,241,0.12)'
-                                        : 'rgba(245,158,11,0.12)',
+                                    banner.targetApp === 'BOTH'
+                                      ? 'rgba(99,102,241,0.12)'
+                                      : 'rgba(245,158,11,0.12)',
                                   color:
-                                    banner.targetApp === 'DELIVERY'
-                                      ? '#059669'
-                                      : banner.targetApp === 'BOTH'
-                                        ? '#4f46e5'
-                                        : '#b45309',
+                                    banner.targetApp === 'BOTH'
+                                      ? '#4f46e5'
+                                      : '#b45309',
+                                  border: `1px solid ${
+                                    banner.targetApp === 'BOTH'
+                                      ? 'rgba(99,102,241,0.25)'
+                                      : 'rgba(245,158,11,0.25)'
+                                  }`,
                                 }}
                               />
                             </Stack>
@@ -772,21 +885,26 @@ export default function BannersPage() {
                             {/* Actions */}
                             <Box
                               sx={{
-                                mt: 'auto',
+                                pt: 1.5,
+                                borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
                                 display: 'grid',
                                 gap: 1,
-                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr)) auto',
+                                gridTemplateColumns: '1fr 1fr auto',
+                                alignItems: 'center',
                               }}
                             >
                               <Button
                                 size="small"
                                 variant="outlined"
-                                startIcon={<EditIcon />}
+                                startIcon={<EditIcon sx={{ fontSize: 16 }} />}
                                 onClick={() => handleOpenEdit(banner)}
                                 sx={{
-                                  borderRadius: 999,
+                                  borderRadius: '10px',
                                   fontWeight: 700,
-                                  minHeight: 40,
+                                  height: 38,
+                                  fontSize: '0.825rem',
+                                  textTransform: 'none',
+                                  minWidth: 0,
                                 }}
                               >
                                 Edit
@@ -796,14 +914,17 @@ export default function BannersPage() {
                                 variant="outlined"
                                 color={banner.isActive ? 'warning' : 'success'}
                                 startIcon={
-                                  banner.isActive ? <VisibilityOffIcon /> : <VisibilityIcon />
+                                  banner.isActive ? <VisibilityOffIcon sx={{ fontSize: 16 }} /> : <VisibilityIcon sx={{ fontSize: 16 }} />
                                 }
                                 onClick={() => handleToggleStatus(banner.id, banner.isActive)}
                                 disabled={isToggling}
                                 sx={{
-                                  borderRadius: 999,
+                                  borderRadius: '10px',
                                   fontWeight: 700,
-                                  minHeight: 40,
+                                  height: 38,
+                                  fontSize: '0.825rem',
+                                  textTransform: 'none',
+                                  minWidth: 0,
                                 }}
                               >
                                 {banner.isActive ? 'Hide' : 'Show'}
@@ -814,13 +935,18 @@ export default function BannersPage() {
                                 onClick={() => setDeleteId(banner.id)}
                                 sx={{
                                   border: '1px solid',
-                                  borderColor: 'error.main',
-                                  borderRadius: 999,
-                                  minHeight: 40,
-                                  minWidth: 40,
+                                  borderColor: alpha(theme.palette.error.main, 0.3),
+                                  borderRadius: '10px',
+                                  width: 38,
+                                  height: 38,
+                                  flexShrink: 0,
+                                  '&:hover': {
+                                    backgroundColor: alpha(theme.palette.error.main, 0.1),
+                                    borderColor: theme.palette.error.main,
+                                  },
                                 }}
                               >
-                                <DeleteIcon />
+                                <DeleteIcon sx={{ fontSize: 18 }} />
                               </IconButton>
                             </Box>
                           </Box>
@@ -875,6 +1001,45 @@ export default function BannersPage() {
             />
 
             <TextField
+              label="Overlay Title (Appears on Image)"
+              fullWidth
+              placeholder="Fresh Products. Trusted Sources. Better Prices."
+              value={formData.overlayTitle}
+              onChange={(e) => setFormData({ ...formData, overlayTitle: e.target.value })}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+            />
+
+            <TextField
+              label="Subtitle (Appears on Image)"
+              fullWidth
+              multiline
+              rows={2}
+              placeholder="Discover quality groceries and food products from verified farmers and suppliers, all in one place."
+              value={formData.subtitle}
+              onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+            />
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <TextField
+                label="Primary CTA Text"
+                fullWidth
+                placeholder="Shop Now"
+                value={formData.ctaText}
+                onChange={(e) => setFormData({ ...formData, ctaText: e.target.value })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+              />
+              <TextField
+                label="Secondary CTA Text"
+                fullWidth
+                placeholder="Explore Categories"
+                value={formData.ctaSecondary}
+                onChange={(e) => setFormData({ ...formData, ctaSecondary: e.target.value })}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3 } }}
+              />
+            </Stack>
+
+            <TextField
               label="Target URL (Optional)"
               fullWidth
               placeholder="https://..."
@@ -905,13 +1070,12 @@ export default function BannersPage() {
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    targetApp: e.target.value as 'CUSTOMER' | 'DELIVERY' | 'BOTH',
+                    targetApp: e.target.value as 'CUSTOMER' | 'BOTH',
                   })
                 }
                 sx={{ borderRadius: 3 }}
               >
                 <MenuItem value="CUSTOMER">Customer App only</MenuItem>
-                <MenuItem value="DELIVERY">Delivery Partner App only</MenuItem>
                 <MenuItem value="BOTH">Both Apps</MenuItem>
               </Select>
             </FormControl>

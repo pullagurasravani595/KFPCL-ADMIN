@@ -55,6 +55,7 @@ import { SkeletonPageHeader, SkeletonTable } from '@components/skeletons/Loading
 import { toast } from '@components/toast/ToastContainer';
 import { useGetRfqByIdQuery, useGetRfqsQuery, useSendRfqQuoteMutation, type RfqItem } from '../api/rfqApi';
 import { useGetCustomerByIdQuery } from '../../customers/api/customerApi';
+import { useGetProductByIdQuery } from '../../products/api/productApi';
 import { useAppTheme } from '@contexts/ThemeContext';
 
 const statusColor = (value = '') => {
@@ -139,7 +140,18 @@ export default function RfqManagementPage() {
   const [sentQuotes, setSentQuotes] = useState<Record<number, QuoteForm>>(getStoredQuotes);
   const [viewRfq, setViewRfq] = useState<RfqItem | null>(null);
   const { data: rfqDetails } = useGetRfqByIdQuery(viewRfq?.id ?? 0, { skip: !viewRfq?.id });
-  const assignedStore = rfqDetails?.assignedStore || rfqDetails?.storeName || viewRfq?.assignedStore || viewRfq?.storeName || 'Not assigned';
+
+  const targetProductId = rfqDetails?.productId || viewRfq?.productId;
+  const { data: linkedProduct } = useGetProductByIdQuery(targetProductId, { skip: !targetProductId });
+
+  const assignedStore =
+    rfqDetails?.assignedStore ||
+    viewRfq?.assignedStore ||
+    (linkedProduct as any)?.storeName ||
+    (linkedProduct as any)?.store?.name ||
+    rfqDetails?.product?.storeName ||
+    viewRfq?.product?.storeName ||
+    'Not assigned';
 
   const buyerIdStr = viewRfq?.buyerId ? String(viewRfq.buyerId).replace(/^#/, '') : '';
   const { data: buyerProfile, isFetching: isBuyerProfileLoading } = useGetCustomerByIdQuery(
@@ -147,7 +159,13 @@ export default function RfqManagementPage() {
     { skip: !buyerIdStr },
   );
 
-  const resolvedCompany = viewRfq?.buyerCompany || buyerProfile?.companyName || '';
+  const resolvedCompany =
+    viewRfq?.buyerCompany ||
+    rfqDetails?.buyerCompany ||
+    viewRfq?.storeName ||
+    rfqDetails?.storeName ||
+    buyerProfile?.companyName ||
+    '';
   const resolvedCity = viewRfq?.buyerCity || buyerProfile?.city || '';
   const resolvedState = viewRfq?.buyerState || buyerProfile?.state || '';
   const resolvedPincode = viewRfq?.buyerPincode || buyerProfile?.pincode || '';
@@ -192,7 +210,49 @@ export default function RfqManagementPage() {
     return [];
   }, [query.data]);
 
-  const rfqs = useMemo(() => apiRfqs, [apiRfqs]);
+  const rfqs = useMemo(() => {
+    let result = apiRfqs;
+
+    if (status !== 'all') {
+      const selectedStatus = status.toLowerCase();
+      result = result.filter((rfq: RfqItem) => {
+        const itemStatus = (rfq.status || '').toLowerCase();
+        const displayStatus = displayStatusFor(rfq, Boolean(sentQuotes[rfq.id])).toLowerCase();
+        if (selectedStatus === 'open' || selectedStatus === 'pending') {
+          return itemStatus === 'pending' || itemStatus === 'open' || displayStatus === 'pending';
+        }
+        if (selectedStatus === 'accepted') {
+          return itemStatus === 'accepted' || displayStatus === 'accepted';
+        }
+        if (selectedStatus === 'quoted') {
+          return itemStatus === 'quoted' || displayStatus === 'quoted';
+        }
+        if (selectedStatus === 'rejected') {
+          return itemStatus === 'rejected' || displayStatus === 'rejected';
+        }
+        if (selectedStatus === 'closed') {
+          return itemStatus === 'closed' || displayStatus === 'closed';
+        }
+        return itemStatus === selectedStatus;
+      });
+    }
+
+    if (debouncedSearch.trim()) {
+      const term = debouncedSearch.toLowerCase().trim();
+      result = result.filter((rfq: RfqItem) => {
+        const matchProduct = (rfq.productName || rfq.title || (rfq as any).productTitle || '').toLowerCase().includes(term);
+        const matchBuyer = (rfq.buyerName || '').toLowerCase().includes(term);
+        const matchNumber = (rfq.rfqNumber || rfq.rfqCode || `RFQ-${rfq.id}`).toLowerCase().includes(term);
+        const matchEmail = (rfq.buyerEmail || (rfq as any).userEmail || '').toLowerCase().includes(term);
+        const matchPhone = (rfq.buyerPhone || '').toLowerCase().includes(term);
+        const matchCompany = (rfq.buyerCompany || rfq.storeName || '').toLowerCase().includes(term);
+        const matchLocation = (rfq.deliveryLocation || rfq.buyerCity || rfq.buyerState || rfq.buyerAddress || '').toLowerCase().includes(term);
+        return matchProduct || matchBuyer || matchNumber || matchEmail || matchPhone || matchCompany || matchLocation;
+      });
+    }
+
+    return result;
+  }, [apiRfqs, status, debouncedSearch, sentQuotes]);
 
   const total = query.data?.totalElements ?? rfqs.length;
   const pages = Math.max(query.data?.totalPages ?? Math.ceil(total / 20), 1);
@@ -206,11 +266,17 @@ export default function RfqManagementPage() {
       return;
     }
     setQuoteRfq(rfq);
+    const rawQty = rfq.quantity ? String(rfq.quantity) : '';
+    const numericQty = rawQty.replace(/[^\d.]/g, '') || rawQty;
+    const rawPrice = rfq.targetPrice || rfq.price ? String(rfq.targetPrice || rfq.price) : '';
+    const numericPrice = rawPrice.replace(/[^\d.]/g, '') || rawPrice;
+
     setQuoteForm(
       sentQuotes[rfq.id] || {
         ...emptyQuote,
-        quantity: rfq.quantity ? String(rfq.quantity) : '',
-        unitPrice: rfq.targetPrice ? String(rfq.targetPrice) : '',
+        quantity: numericQty,
+        moq: numericQty || '10',
+        unitPrice: numericPrice,
       },
     );
   };
@@ -404,7 +470,7 @@ export default function RfqManagementPage() {
                     <Typography variant="caption" color="text.secondary" fontWeight={600}>Target Price</Typography>
                   </Stack>
                   <Typography variant="body1" fontWeight={800} color="success.main">
-                    {viewRfq?.targetPrice ? `₹${viewRfq.targetPrice}` : 'Open to quote'}
+                    {viewRfq?.targetPrice || viewRfq?.price ? `₹${viewRfq.targetPrice || viewRfq.price}` : 'Open to quote'}
                   </Typography>
                 </Box>
 
@@ -743,12 +809,39 @@ export default function RfqManagementPage() {
                 {total} inquiries · Review buyer quotations and submit pricing.
               </Typography>
             </Box>
-            <Chip
-              icon={<Autorenew />}
-              label={query.isFetching ? 'Refreshing…' : 'Refresh'}
-              clickable
-              onClick={() => void query.refetch()}
-            />
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={
+                <Autorenew
+                  sx={{
+                    animation: query.isFetching ? 'spin 1s linear infinite' : 'none',
+                    '@keyframes spin': {
+                      '0%': { transform: 'rotate(0deg)' },
+                      '100%': { transform: 'rotate(360deg)' },
+                    },
+                  }}
+                />
+              }
+              onClick={async () => {
+                try {
+                  await query.refetch();
+                  toast.success('RFQs refreshed successfully');
+                } catch (e) {
+                  toast.error('Failed to refresh RFQs');
+                }
+              }}
+              disabled={query.isFetching}
+              sx={{
+                borderRadius: 2.5,
+                textTransform: 'none',
+                fontWeight: 700,
+                px: 2,
+                py: 0.75,
+              }}
+            >
+              {query.isFetching ? 'Refreshing…' : 'Refresh'}
+            </Button>
           </Stack>
         </GlassPageHeader>
       </motion.div>
@@ -771,6 +864,22 @@ export default function RfqManagementPage() {
                   <Search fontSize="small" />
                 </InputAdornment>
               ),
+              endAdornment: search ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      setSearch('');
+                      setDebouncedSearch('');
+                      setPage(0);
+                    }}
+                    title="Clear search"
+                    edge="end"
+                  >
+                    <Close fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ) : null,
             }}
           />
           <Select
@@ -864,27 +973,15 @@ export default function RfqManagementPage() {
                           <Visibility />
                         </IconButton>
                         {quoted ? (
-                          <>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              startIcon={<Edit />}
-                              onClick={() => openQuote(rfq)}
-                              sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}
-                            >
-                              Edit quote
-                            </Button>
-                            <Button
-                              size="small"
-                              color="error"
-                              variant="outlined"
-                              startIcon={<Delete />}
-                              onClick={() => deleteQuote(rfq)}
-                              sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}
-                            >
-                              Delete quote
-                            </Button>
-                          </>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<Edit />}
+                            onClick={() => openQuote(rfq)}
+                            sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}
+                          >
+                            Edit quote
+                          </Button>
                         ) : (
                           <Button
                             size="small"
@@ -945,41 +1042,43 @@ export default function RfqManagementPage() {
           },
         }}
       >
-        <DialogTitle sx={{ p: { xs: 2, sm: 2.5 }, pb: 2, borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}` }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Avatar
-                sx={{
-                  bgcolor: alpha('#4f46e5', isDark ? 0.25 : 0.12),
-                  color: '#4f46e5',
-                  width: 40,
-                  height: 40,
-                  borderRadius: 2,
-                }}
-              >
-                <LocalOffer sx={{ fontSize: 22 }} />
-              </Avatar>
-              <Box>
-                <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: -0.2 }}>
-                  Send Formal Quotation
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.25, display: 'block' }}>
-                  {quoteRfq?.rfqNumber || `RFQ #${quoteRfq?.id}`} · {quoteRfq?.buyerName || 'Buyer'}
-                </Typography>
-              </Box>
-            </Stack>
-            <IconButton
-              onClick={closeQuote}
-              size="small"
+        <DialogTitle sx={{ position: 'relative', p: { xs: 2, sm: 2.5 }, pb: 2, borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}` }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ pr: 6 }}>
+            <Avatar
               sx={{
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+                bgcolor: alpha('#4f46e5', isDark ? 0.25 : 0.12),
+                color: '#4f46e5',
+                width: 40,
+                height: 40,
                 borderRadius: 2,
-                color: 'text.secondary',
               }}
             >
-              <Close fontSize="small" />
-            </IconButton>
+              <LocalOffer sx={{ fontSize: 22 }} />
+            </Avatar>
+            <Box>
+              <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: -0.2 }}>
+                Send Formal Quotation
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.25, display: 'block' }}>
+                {quoteRfq?.rfqNumber || `RFQ #${quoteRfq?.id}`} · {quoteRfq?.buyerName || 'Buyer'}
+              </Typography>
+            </Box>
           </Stack>
+          <IconButton
+            onClick={closeQuote}
+            size="small"
+            sx={{
+              position: 'absolute',
+              top: { xs: 14, sm: 18 },
+              right: { xs: 14, sm: 18 },
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+              borderRadius: 2,
+              color: 'text.secondary',
+              '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)', color: 'text.primary' },
+            }}
+          >
+            <Close fontSize="small" />
+          </IconButton>
         </DialogTitle>
 
         <DialogContent sx={{ p: { xs: 2, sm: 2.5 } }}>

@@ -142,6 +142,10 @@ const rawBaseQuery = fetchBaseQuery({
       headers.set('Authorization', `Bearer ${token}`);
     }
 
+    const user = getStoredAuthUser();
+    const adminEmail = user?.email || 'admin@kfpcl.com';
+    headers.set('X-User-Email', adminEmail);
+
     if (isFormData) {
       headers.delete('Content-Type');
     } else if (method.toUpperCase() !== 'GET' && !headers.has('Content-Type')) {

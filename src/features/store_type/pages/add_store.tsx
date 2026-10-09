@@ -44,13 +44,13 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
   };
 
   const inputStyle = {
-    backgroundColor: 'var(--bg-color)',
-    color: 'var(--text-color)',
-    borderColor: 'var(--border-soft)',
+    backgroundColor: 'var(--color-bg, #ffffff)',
+    color: 'var(--color-text, #0f172a)',
+    borderColor: 'var(--color-border, rgba(148, 163, 184, 0.22))',
   };
   const inputClass =
     'w-full rounded-xl border px-4 py-3 outline-none transition focus:ring-2 focus:ring-indigo-500';
-  const sectionTitleClass = 'text-sm font-semibold uppercase tracking-[0.16em] opacity-65';
+  const sectionTitleClass = 'text-sm font-semibold uppercase tracking-[0.16em]';
   const formTitle = initialData ? 'Edit Store' : 'Add Store';
 
   return (
@@ -58,24 +58,53 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
       <div
         className="store-form-dialog"
         style={{
-          backgroundColor: 'var(--card-bg)',
-          color: 'var(--text-color)',
-          borderColor: 'var(--border-soft)',
+          backgroundColor: 'var(--color-card-elevated, #ffffff)',
+          color: 'var(--color-text, #0f172a)',
+          borderColor: 'var(--color-border, rgba(148, 163, 184, 0.22))',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
         }}
       >
-        <div className="store-form-header" style={{ borderColor: 'var(--border-soft)' }}>
-          <h2 className="text-2xl font-semibold">{formTitle}</h2>
-          <p className="mt-1 text-sm opacity-70" style={{ color: 'var(--text-color)' }}>
-            Fill in the store details below. The save button will create or update the store immediately.
-          </p>
+        <div
+          className="store-form-header"
+          style={{
+            backgroundColor: 'var(--color-card-elevated, #ffffff)',
+            borderBottom: '1px solid var(--color-border, rgba(148, 163, 184, 0.22))',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <h2 className="text-2xl font-semibold" style={{ color: 'var(--color-text, #0f172a)' }}>
+                {formTitle}
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                Fill in the store details below. The save button will create or update the store immediately.
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              type="button"
+              className="rounded-full p-2 text-lg font-bold transition hover:bg-gray-100 dark:hover:bg-gray-800"
+              style={{ color: 'var(--color-text-muted, #475569)' }}
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        <div className="store-form-content">
+        <div
+          className="store-form-content"
+          style={{ backgroundColor: 'var(--color-card-elevated, #ffffff)' }}
+        >
           <div className="space-y-4">
-            <p className={sectionTitleClass}>Store Details</p>
+            <p className={sectionTitleClass} style={{ color: 'var(--color-text-muted, #475569)' }}>
+              Store Details
+            </p>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="mb-2 block text-sm font-medium opacity-75">Store Name *</label>
+                <label className="mb-2 block text-sm font-medium" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                  Store Name *
+                </label>
                 <input
                   placeholder="e.g. KFPCL Mart.com"
                   value={name}
@@ -85,7 +114,9 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium opacity-75">Phone Number</label>
+                <label className="mb-2 block text-sm font-medium" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                  Phone Number
+                </label>
                 <input
                   placeholder="+91XXXXXXXXXX"
                   value={phoneNumber}
@@ -95,7 +126,9 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="mb-2 block text-sm font-medium opacity-75">Street Address</label>
+                <label className="mb-2 block text-sm font-medium" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                  Street Address
+                </label>
                 <input
                   placeholder="Street address or landmark"
                   value={address}
@@ -105,7 +138,9 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium opacity-75">City</label>
+                <label className="mb-2 block text-sm font-medium" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                  City
+                </label>
                 <input
                   placeholder="City"
                   value={city}
@@ -115,7 +150,9 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
                 />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium opacity-75">Pincode</label>
+                <label className="mb-2 block text-sm font-medium" style={{ color: 'var(--color-text-muted, #475569)' }}>
+                  Pincode
+                </label>
                 <input
                   placeholder="Pincode / Postal code"
                   value={pincode}
@@ -126,14 +163,18 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
               </div>
               <div className="store-status-field md:col-span-2">
                 <div>
-                  <label htmlFor="store-status">Status</label>
-                  <p>Inactive stores stay saved but won’t show as active in the list.</p>
+                  <label htmlFor="store-status" style={{ color: 'var(--color-text-muted, #475569)' }}>Status</label>
+                  <p style={{ color: 'var(--color-text-muted, #94a3b8)' }}>
+                    Inactive stores stay saved but won’t show as active in the list.
+                  </p>
                 </div>
                 <select
                   id="store-status"
                   value={active ? 'ACTIVE' : 'INACTIVE'}
                   onChange={(e) => setActive(e.target.value === 'ACTIVE')}
                   aria-label="Store status"
+                  className={inputClass}
+                  style={inputStyle}
                 >
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
@@ -143,7 +184,9 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
           </div>
 
           <div className="space-y-4">
-            <p className={sectionTitleClass}>Store Image</p>
+            <p className={sectionTitleClass} style={{ color: 'var(--color-text-muted, #475569)' }}>
+              Store Image
+            </p>
             <input
               value={imageUrl}
               onChange={(e) => {
@@ -157,7 +200,7 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
             <div className="space-y-3">
               <label
                 className="flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 text-center transition hover:opacity-90"
-                style={{ borderColor: '#2563eb' }}
+                style={{ borderColor: 'var(--color-accent, #2563eb)', backgroundColor: 'var(--color-bg, #f8fafc)' }}
               >
                 <input
                   type="file"
@@ -171,10 +214,10 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
                     }
                   }}
                 />
-                <p className="text-sm font-semibold" style={{ color: '#2563eb' }}>
+                <p className="text-sm font-semibold" style={{ color: 'var(--color-accent, #2563eb)' }}>
                   {imagePreview ? 'Change store image' : 'Upload store image *'}
                 </p>
-                <p className="mt-2 text-xs opacity-60" style={{ color: 'var(--text-color)' }}>
+                <p className="mt-2 text-xs" style={{ color: 'var(--color-text-muted, #475569)' }}>
                   Recommended: square cover image with good contrast.
                 </p>
               </label>
@@ -182,7 +225,7 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
               {imagePreview && (
                 <div
                   className="flex items-center justify-center rounded-2xl border p-3"
-                  style={{ borderColor: 'var(--border-soft)' }}
+                  style={{ borderColor: 'var(--color-border, rgba(148, 163, 184, 0.22))', backgroundColor: 'var(--color-bg, #f8fafc)' }}
                 >
                   <img
                     src={imagePreview}
@@ -197,12 +240,15 @@ export default function AddStoreType({ initialData, onSave, onClose }: Props) {
 
         <div
           className="store-form-footer"
-          style={{ borderColor: 'var(--border-soft)' }}
+          style={{
+            backgroundColor: 'var(--color-card-elevated, #ffffff)',
+            borderTop: '1px solid var(--color-border, rgba(148, 163, 184, 0.22))',
+          }}
         >
           <button
             onClick={onClose}
             className="inline-flex items-center justify-center rounded-xl border px-6 py-3 text-sm font-semibold transition hover:opacity-80"
-            style={{ borderColor: 'var(--border-soft)' }}
+            style={{ borderColor: 'var(--color-border, rgba(148, 163, 184, 0.22))', color: 'var(--color-text, #0f172a)' }}
           >
             Cancel
           </button>

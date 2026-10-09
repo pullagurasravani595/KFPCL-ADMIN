@@ -36,6 +36,7 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
+  DialogActions,
   Pagination,
   FormControl,
   InputLabel,
@@ -49,6 +50,8 @@ import {
   Search as SearchIcon,
   ImageNotSupported as ImageNotSupportedIcon,
   FilterListOff as FilterListOffIcon,
+  Visibility as VisibilityIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import {
@@ -94,6 +97,7 @@ export default function ProductList() {
   const { currentTheme, isDark } = useAppTheme();
   const [showModal, setShowModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -182,16 +186,6 @@ export default function ProductList() {
     return 'Unassigned';
   };
 
-  // Selected category object lookup
-  const selectedCat = useMemo(() => {
-    if (!filterCategory) return null;
-    return categories.find(
-      (c: any) =>
-        String(c.id) === String(filterCategory) ||
-        String(c.name).trim().toLowerCase() === String(filterCategory).trim().toLowerCase(),
-    );
-  }, [categories, filterCategory]);
-
   const [debouncedSearch, setDebouncedSearch] = useState(searchKeyword);
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchKeyword), 250);
@@ -225,73 +219,209 @@ export default function ProductList() {
   const error = allError || searchError;
   const rawProducts = debouncedSearch.trim().length > 0 ? searchedProducts || [] : allProducts || [];
 
-  // Filter subcategories based on selected category
-  const filteredSubCategories = useMemo(() => {
-    if (!filterCategory) return allSubCategories;
+  // Legacy subcategory to category ID map for records created with categoryId=0
+  const legacySubCategoryCategoryIds: Record<string, number> = useMemo(
+    () => ({
+      'makeup & cosmetics': 17,
+      'personal hygiene': 17,
+      atta: 19,
+      'dals & pulses': 19,
+      millets: 19,
+      oil: 19,
+      'powder & spices': 20,
+      'briyani leaves': 20,
+      'instant coffee': 21,
+      'sauces & spreads': 21,
+      'namkeen & chips': 21,
+      'soft drinks': 21,
+      'rava / sooji': 22,
+      rice: 22,
+      almonds: 23,
+      'raisins & sultanas': 23,
+      dates: 23,
+      'instant noodles & pasta': 24,
+      'soup & instant soup mixes': 24,
+      'cooking pastes & purees': 24,
+    }),
+    [],
+  );
 
-    const selectedCatId = filterCategory;
-    const selectedCatName = selectedCat?.name?.trim().toLowerCase();
+  // Find category name and valid IDs for active category filter
+  const selectedCatInfo = useMemo(() => {
+    if (!filterCategory) return { id: '', name: '', nameLower: '', validMatchingIds: new Set<string>() };
 
-    const results: any[] = [];
-    const seenNames = new Set<string>();
+    const filterCatStr = String(filterCategory).trim().toLowerCase();
+    const catObj = categories.find(
+      (c: any) =>
+        String(c.id).trim().toLowerCase() === filterCatStr ||
+        String(c.name).trim().toLowerCase() === filterCatStr,
+    );
 
-    const addSubCategory = (sc: any) => {
-      if (!sc) return;
-      const name = sc.name || sc.subCategoryName || sc.subcategoryName || sc.title;
-      if (!name || !name.trim()) return;
-      const cleanName = name.trim().toLowerCase();
-      if (seenNames.has(cleanName)) return;
-      seenNames.add(cleanName);
-      results.push({
-        id: sc.id ?? sc.subCategoryId ?? name.trim(),
-        name: name.trim(),
-        categoryId: sc.categoryId ?? selectedCatId,
-      });
-    };
+    const catName = catObj?.name || (isNaN(Number(filterCategory)) ? String(filterCategory) : '');
+    const catNameLower = catName.trim().toLowerCase();
 
-    // 1. From category-specific API endpoint results
-    const categorySpecific = categorySubCategoriesData || [];
-    categorySpecific.forEach(addSubCategory);
+    const validMatchingIds = new Set<string>();
+    if (catObj?.id !== undefined && catObj?.id !== null && Number(catObj.id) !== 0) {
+      validMatchingIds.add(String(catObj.id));
+    }
+    if (!isNaN(Number(filterCategory)) && Number(filterCategory) !== 0) {
+      validMatchingIds.add(String(filterCategory));
+    }
 
-    // 2. From allSubCategories list matching by ID or category name
-    allSubCategories.forEach((sc: any) => {
-      const catId =
-        sc.categoryId ??
-        sc.category_id ??
-        sc.category_Id ??
-        sc.subCategoryCategoryId ??
-        (typeof sc.category === 'object' ? sc.category?.id : typeof sc.category === 'number' ? sc.category : undefined);
-      const catName =
-        sc.categoryName ??
-        sc.category_name ??
-        (typeof sc.category === 'object' ? sc.category?.name : typeof sc.category === 'string' ? sc.category : undefined);
-
-      const matchesId = catId !== undefined && catId !== null && String(catId) === String(selectedCatId);
-      const matchesName = selectedCatName && catName && catName.trim().toLowerCase() === selectedCatName;
-
-      if (matchesId || matchesName) {
-        addSubCategory(sc);
-      }
-    });
-
-    // 3. Fallback: extract subcategories directly from loaded products matching selected category
+    // Also collect valid, non-zero category IDs from rawProducts that share this category name
     rawProducts.forEach((p: any) => {
+      const pCatName = (
+        p.categoryName ||
+        p.category_name ||
+        p.category?.name ||
+        (typeof p.category === 'string' ? p.category : '')
+      ).trim().toLowerCase();
+
       const pCatId =
         p.categoryId ??
         p.category_id ??
         p.category_Id ??
         p.category?.id ??
         (typeof p.category === 'number' ? p.category : undefined);
-      const pCatName =
-        p.categoryName ??
-        p.category_name ??
-        p.category?.name ??
-        (typeof p.category === 'string' ? p.category : undefined);
 
-      const matchesId = pCatId !== undefined && pCatId !== null && String(pCatId) === String(selectedCatId);
-      const matchesName = selectedCatName && pCatName && pCatName.trim().toLowerCase() === selectedCatName;
+      if (pCatId !== undefined && pCatId !== null && Number(pCatId) !== 0) {
+        if (
+          (catNameLower && pCatName === catNameLower) ||
+          validMatchingIds.has(String(pCatId))
+        ) {
+          validMatchingIds.add(String(pCatId));
+        }
+      }
+    });
 
-      if (matchesId || matchesName) {
+    return {
+      id: catObj ? String(catObj.id) : String(filterCategory),
+      name: catName,
+      nameLower: catNameLower,
+      validMatchingIds,
+    };
+  }, [categories, filterCategory, rawProducts]);
+
+  const isProductInSelectedCategory = (p: any): boolean => {
+    if (!filterCategory) return true;
+
+    const pCatId =
+      p.categoryId ??
+      p.category_id ??
+      p.category_Id ??
+      p.category?.id ??
+      (typeof p.category === 'number' ? p.category : undefined);
+
+    const pCatName = (
+      p.categoryName ||
+      p.category_name ||
+      p.category?.name ||
+      (typeof p.category === 'string' ? p.category : '')
+    ).trim().toLowerCase();
+
+    const matchesId = pCatId !== undefined && pCatId !== null && Number(pCatId) !== 0 && selectedCatInfo.validMatchingIds.has(String(pCatId));
+    const matchesName = Boolean(selectedCatInfo.nameLower) && pCatName === selectedCatInfo.nameLower;
+
+    return matchesId || matchesName;
+  };
+
+  // Build a set of subcategory names and IDs that belong strictly to products in the selected category
+  const categorySubCategoryNamesAndIds = useMemo(() => {
+    if (!filterCategory) return null;
+
+    const names = new Set<string>();
+    const ids = new Set<string>();
+
+    rawProducts.forEach((p: any) => {
+      if (isProductInSelectedCategory(p)) {
+        const subName = (
+          p.subCategoryName ||
+          p.subcategoryName ||
+          p.subCategory_name ||
+          p.subCategory?.name ||
+          (typeof p.subCategory === 'string' ? p.subCategory : '')
+        ).trim().toLowerCase();
+
+        const subId =
+          p.subCategoryId ??
+          p.subcategoryId ??
+          p.sub_category_id ??
+          p.subcategory_id ??
+          p.subCategory?.id;
+
+        if (subName) names.add(subName);
+        if (subId !== undefined && subId !== null && Number(subId) !== 0) ids.add(String(subId));
+      }
+    });
+
+    return { names, ids };
+  }, [filterCategory, rawProducts, selectedCatInfo]);
+
+  const isSubCategoryInSelectedCategory = (sc: any): boolean => {
+    if (!filterCategory) return true;
+    if (!sc) return false;
+
+    const catId =
+      sc.categoryId ??
+      sc.category_id ??
+      sc.category_Id ??
+      sc.subCategoryCategoryId ??
+      (typeof sc.category === 'object' ? sc.category?.id : typeof sc.category === 'number' ? sc.category : undefined);
+
+    const catName = (
+      sc.categoryName ||
+      sc.category_name ||
+      (typeof sc.category === 'object' ? sc.category?.name : typeof sc.category === 'string' ? sc.category : '')
+    ).trim().toLowerCase();
+
+    const scIdStr = String(sc.id ?? sc.subCategoryId ?? '').trim().toLowerCase();
+    const scNameLower = String(sc.name || sc.title || sc.subCategoryName || '').trim().toLowerCase();
+
+    // 1. Direct Category ID match
+    const matchesId = catId !== undefined && catId !== null && Number(catId) !== 0 && selectedCatInfo.validMatchingIds.has(String(catId));
+
+    // 2. Direct Category Name match
+    const matchesName = Boolean(selectedCatInfo.nameLower) && catName === selectedCatInfo.nameLower;
+
+    // 3. Product association match
+    const matchesProductAssoc =
+      categorySubCategoryNamesAndIds &&
+      (categorySubCategoryNamesAndIds.names.has(scNameLower) || (scIdStr && scIdStr !== '0' && categorySubCategoryNamesAndIds.ids.has(scIdStr)));
+
+    // 4. Legacy mapping match
+    const legacyCatId = legacySubCategoryCategoryIds[scNameLower];
+    const matchesLegacyId = legacyCatId !== undefined && selectedCatInfo.validMatchingIds.has(String(legacyCatId));
+
+    return Boolean(matchesId || matchesName || matchesProductAssoc || matchesLegacyId);
+  };
+
+  // Filter subcategories based on selected category
+  const filteredSubCategories = useMemo(() => {
+    const results: any[] = [];
+    const seenNames = new Set<string>();
+
+    const addSubCategory = (sc: any) => {
+      if (!sc) return;
+      if (filterCategory && !isSubCategoryInSelectedCategory(sc)) return;
+
+      const name = sc.name || sc.subCategoryName || sc.subcategoryName || sc.title;
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim().toLowerCase();
+      if (seenNames.has(cleanName)) return;
+      seenNames.add(cleanName);
+
+      const subId = sc.id ?? sc.subCategoryId ?? sc.sub_category_id ?? sc.subcategory_id ?? name.trim();
+      results.push({
+        id: subId,
+        name: name.trim(),
+        categoryId: sc.categoryId ?? sc.category_id ?? (typeof sc.category === 'object' ? sc.category?.id : undefined),
+      });
+    };
+
+    if (!filterCategory) {
+      // If no category is selected, show ALL subcategories (from allSubCategories endpoint + rawProducts fallback)
+      allSubCategories.forEach(addSubCategory);
+      rawProducts.forEach((p: any) => {
         const subName =
           p.subCategoryName ||
           p.subcategoryName ||
@@ -302,16 +432,51 @@ export default function ProductList() {
           p.subCategoryId ??
           p.subcategoryId ??
           p.sub_category_id ??
+          p.subcategory_id ??
           p.subCategory?.id;
 
         if (subName) {
-          addSubCategory({ id: subId || subName, name: subName, categoryId: selectedCatId });
+          addSubCategory({ id: subId || subName, name: subName });
+        }
+      });
+      return results;
+    }
+
+    // 1. From category-specific API endpoint results
+    const categorySpecific = categorySubCategoriesData || [];
+    categorySpecific.forEach(addSubCategory);
+
+    // 2. From allSubCategories list matching by category ID, category name, or product association
+    allSubCategories.forEach((sc: any) => {
+      if (isSubCategoryInSelectedCategory(sc)) {
+        addSubCategory(sc);
+      }
+    });
+
+    // 3. Fallback: extract subcategories directly from loaded products matching selected category
+    rawProducts.forEach((p: any) => {
+      if (isProductInSelectedCategory(p)) {
+        const subName =
+          p.subCategoryName ||
+          p.subcategoryName ||
+          p.subCategory_name ||
+          p.subCategory?.name ||
+          (typeof p.subCategory === 'string' ? p.subCategory : '');
+        const subId =
+          p.subCategoryId ??
+          p.subcategoryId ??
+          p.sub_category_id ??
+          p.subcategory_id ??
+          p.subCategory?.id;
+
+        if (subName) {
+          addSubCategory({ id: subId || subName, name: subName });
         }
       }
     });
 
     return results;
-  }, [filterCategory, selectedCat, allSubCategories, categorySubCategoriesData, rawProducts]);
+  }, [filterCategory, selectedCatInfo, allSubCategories, categorySubCategoriesData, rawProducts, categorySubCategoryNamesAndIds, legacySubCategoryCategoryIds]);
 
   const hasActiveFilters = filterStore !== '' || filterCategory !== '' || filterSubCategory !== '' || filterStock !== '';
 
@@ -337,27 +502,19 @@ export default function ProductList() {
         return String(pStoreId) === String(filterStore);
       });
     }
+
     if (filterCategory) {
-      filtered = filtered.filter((p) => {
-        const pCatId =
-          p.categoryId ??
-          (p as any).category_id ??
-          (p as any).category_Id ??
-          (p as any).category?.id ??
-          (typeof (p as any).category === 'number' ? (p as any).category : undefined);
-        const pCatName =
-          p.categoryName ??
-          (p as any).category_name ??
-          (p as any).category?.name ??
-          (typeof (p as any).category === 'string' ? (p as any).category : undefined);
-
-        const matchesId = pCatId !== undefined && pCatId !== null && String(pCatId) === String(filterCategory);
-        const matchesName = selectedCat?.name && pCatName && pCatName.trim().toLowerCase() === selectedCat.name.trim().toLowerCase();
-
-        return matchesId || matchesName;
-      });
+      filtered = filtered.filter(isProductInSelectedCategory);
     }
+
     if (filterSubCategory) {
+      const selectedSubObj =
+        filteredSubCategories.find((sc: any) => String(sc.id) === String(filterSubCategory)) ||
+        allSubCategories.find((sc: any) => String(sc.id) === String(filterSubCategory));
+
+      const targetSubName = selectedSubObj?.name?.trim().toLowerCase();
+      const targetSubIdStr = String(filterSubCategory).trim().toLowerCase();
+
       filtered = filtered.filter((p: any) => {
         const pSubCatId =
           p.subCategoryId ??
@@ -366,19 +523,23 @@ export default function ProductList() {
           p.subcategory_id ??
           p.subCategory?.id ??
           (typeof p.subCategory === 'number' ? p.subCategory : undefined);
-        const pSubCatName =
-          p.subCategoryName ??
-          p.subcategoryName ??
-          p.subCategory_name ??
-          p.subCategory?.name ??
-          (typeof p.subCategory === 'string' ? p.subCategory : '');
 
-        const matchesId = pSubCatId !== undefined && pSubCatId !== null && String(pSubCatId) === String(filterSubCategory);
-        const matchesName = pSubCatName && pSubCatName.trim().toLowerCase() === String(filterSubCategory).trim().toLowerCase();
+        const pSubCatName = (
+          p.subCategoryName ||
+          p.subcategoryName ||
+          p.subCategory_name ||
+          p.subCategory?.name ||
+          (typeof p.subCategory === 'string' ? p.subCategory : '')
+        ).trim().toLowerCase();
 
-        return matchesId || matchesName;
+        const matchesId = pSubCatId !== undefined && pSubCatId !== null && String(pSubCatId).trim().toLowerCase() === targetSubIdStr;
+        const matchesName = Boolean(targetSubName) && pSubCatName === targetSubName;
+        const matchesRawValue = pSubCatName === targetSubIdStr;
+
+        return matchesId || matchesName || matchesRawValue;
       });
     }
+
     if (filterStock === 'in_stock') {
       filtered = filtered.filter((p) => {
         const totalStock = p.variants?.reduce((sum, v) => sum + (v.stock || 0), 0) ?? 0;
@@ -392,7 +553,7 @@ export default function ProductList() {
     }
 
     return filtered;
-  }, [rawProducts, filterStore, filterCategory, filterSubCategory, filterStock, selectedCat]);
+  }, [rawProducts, filterStore, filterCategory, filterSubCategory, filterStock, selectedCatInfo, filteredSubCategories, allSubCategories]);
 
   useEffect(() => {
     if (isError && error) {
@@ -447,6 +608,8 @@ export default function ProductList() {
         productId = (createdProduct as any)?.id;
         toast.success('Product created successfully');
       }
+
+
 
       // Save store association locally for immediate display
       if (productPayload.storeId) {
@@ -920,7 +1083,7 @@ export default function ProductList() {
                       <TableCell
                         align="center"
                         sx={{
-                          width: 112,
+                          width: 140,
                           fontWeight: 700,
                           color: currentTheme.text,
                           whiteSpace: 'nowrap',
@@ -979,7 +1142,20 @@ export default function ProductList() {
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Tooltip title={p.variants?.map((v: any) => v.name).join(', ') || 'No variants'}>
+                            <Tooltip
+                              title={
+                                p.variants && p.variants.length > 0
+                                  ? p.variants
+                                      .map(
+                                        (v: any) =>
+                                          `${v.name || 'Variant'}${v.price ? ` — ₹${v.price}` : ''}${
+                                            v.stock !== undefined ? ` (${v.stock} in stock)` : ''
+                                          }`,
+                                      )
+                                      .join(' | ')
+                                  : 'No variants'
+                              }
+                            >
                               <Chip
                                 label={`${p.variants?.length || 0} variant${p.variants?.length !== 1 ? 's' : ''}`}
                                 size="small"
@@ -1039,7 +1215,7 @@ export default function ProductList() {
                           <TableCell
                             align="center"
                             sx={{
-                              width: 112,
+                              width: 140,
                               whiteSpace: 'nowrap',
                               position: 'sticky',
                               right: 0,
@@ -1047,7 +1223,27 @@ export default function ProductList() {
                               background: currentTheme.cardBg,
                             }}
                           >
-                            <Stack direction="row" spacing={1} justifyContent="center" sx={{ minWidth: 96 }}>
+                            <Stack direction="row" spacing={1} justifyContent="center" sx={{ minWidth: 124 }}>
+                              <Tooltip title="Preview Details">
+                                <IconButton
+                                  onClick={() => setPreviewProduct(p)}
+                                  size="small"
+                                  sx={{
+                                    color: currentTheme.info || '#3b82f6',
+                                    background: isDark
+                                      ? 'rgba(59, 130, 246, 0.12)'
+                                      : 'rgba(59, 130, 246, 0.1)',
+                                    '&:hover': {
+                                      background: isDark
+                                        ? 'rgba(59, 130, 246, 0.25)'
+                                        : 'rgba(59, 130, 246, 0.2)',
+                                      boxShadow: isDark ? '0 0 10px rgba(59, 130, 246, 0.5)' : 'none',
+                                    },
+                                  }}
+                                >
+                                  <VisibilityIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
                               <Tooltip title="Edit">
                                 <IconButton
                                   onClick={() => handleEdit(p)}
@@ -1240,6 +1436,25 @@ export default function ProductList() {
                         <Button
                           variant="outlined"
                           size="small"
+                          startIcon={<VisibilityIcon fontSize="small" />}
+                          onClick={() => setPreviewProduct(p)}
+                          sx={{
+                            borderRadius: 2,
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderColor: currentTheme.border,
+                            color: currentTheme.info || '#3b82f6',
+                            '&:hover': {
+                              borderColor: currentTheme.info || '#3b82f6',
+                              background: isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                            },
+                          }}
+                        >
+                          Preview
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          size="small"
                           startIcon={<EditIcon fontSize="small" />}
                           onClick={() => handleEdit(p)}
                           sx={{
@@ -1309,6 +1524,355 @@ export default function ProductList() {
         </GlassCard>
       </motion.div>
 
+      {/* Product Details / Preview Dialog */}
+      <Dialog
+        open={Boolean(previewProduct)}
+        onClose={() => setPreviewProduct(null)}
+        maxWidth="md"
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: { xs: 3, sm: 4 },
+              bgcolor: isDark ? '#0f172a' : '#ffffff',
+              background: isDark ? '#0f172a' : '#ffffff',
+              border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'}`,
+              boxShadow: isDark
+                ? '0 25px 50px -12px rgba(0, 0, 0, 0.8)'
+                : '0 25px 50px -12px rgba(15, 23, 42, 0.18)',
+              overflow: 'hidden',
+              m: { xs: 1.5, sm: 3 },
+              position: 'relative',
+            },
+          },
+        }}
+      >
+        {previewProduct && (
+          <>
+            {/* Absolute Top-Right Close Icon (No Background) */}
+            <IconButton
+              onClick={() => setPreviewProduct(null)}
+              size="small"
+              sx={{
+                position: 'absolute',
+                top: { xs: 14, sm: 20 },
+                right: { xs: 14, sm: 20 },
+                zIndex: 10,
+                color: currentTheme.textSecondary,
+                background: 'transparent !important',
+                p: 0.5,
+                '&:hover': {
+                  color: currentTheme.text,
+                  background: 'transparent !important',
+                  transform: 'scale(1.15)',
+                },
+              }}
+            >
+              <CloseIcon sx={{ fontSize: 22 }} />
+            </IconButton>
+
+            <DialogTitle
+              sx={{
+                p: { xs: 2.5, sm: 3.5 },
+                pb: 1,
+                bgcolor: isDark ? '#0f172a' : '#ffffff',
+              }}
+            >
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Avatar
+                  sx={{
+                    bgcolor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)',
+                    color: currentTheme.info || '#3b82f6',
+                    width: 44,
+                    height: 44,
+                  }}
+                >
+                  <VisibilityIcon />
+                </Avatar>
+                <Box sx={{ pr: 5 }}>
+                  <Typography variant="h6" fontWeight={800} sx={{ color: currentTheme.text, letterSpacing: '-0.02em' }}>
+                    Product Overview
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Full details, category, store info & variant specifications
+                  </Typography>
+                </Box>
+              </Stack>
+            </DialogTitle>
+
+            <DialogContent sx={{ p: { xs: 2.5, sm: 3.5 }, pt: '10px !important', bgcolor: isDark ? '#0f172a' : '#ffffff' }}>
+              <Stack spacing={3}>
+                {/* Main Product Header */}
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: '130px 1fr' },
+                    gap: 3,
+                    py: 1,
+                  }}
+                >
+                  {/* Avatar / Image */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    {previewProduct.imageUrl ? (
+                      <Avatar
+                        src={previewProduct.imageUrl}
+                        alt={previewProduct.name}
+                        variant="rounded"
+                        sx={{
+                          width: 120,
+                          height: 120,
+                          borderRadius: 4,
+                          boxShadow: isDark
+                            ? '0 8px 24px rgba(0,0,0,0.4)'
+                            : '0 8px 24px rgba(0,0,0,0.06)',
+                          border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}`,
+                        }}
+                      />
+                    ) : (
+                      <Box
+                        sx={{
+                          width: 120,
+                          height: 120,
+                          borderRadius: 4,
+                          background: 'linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <ImageNotSupportedIcon sx={{ fontSize: 40 }} color="disabled" />
+                      </Box>
+                    )}
+                  </Box>
+
+                  {/* Product Header Details */}
+                  <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1, flexWrap: 'wrap', gap: 0.5 }}>
+                      <Chip
+                        label={previewProduct.isActive ? 'Active' : 'Inactive'}
+                        size="small"
+                        sx={{
+                          background: previewProduct.isActive
+                            ? isDark ? 'rgba(0, 255, 157, 0.2)' : 'rgba(34, 197, 94, 0.15)'
+                            : isDark ? 'rgba(255, 71, 87, 0.2)' : 'rgba(156, 163, 175, 0.15)',
+                          color: previewProduct.isActive ? currentTheme.success : currentTheme.error,
+                          fontWeight: 700,
+                          borderRadius: 2,
+                        }}
+                      />
+                      {previewProduct.isTrending && (
+                        <Chip
+                          label="Trending"
+                          size="small"
+                          sx={{
+                            background: isDark ? 'rgba(0, 212, 255, 0.2)' : 'rgba(59, 130, 246, 0.15)',
+                            color: currentTheme.info,
+                            fontWeight: 700,
+                            borderRadius: 2,
+                          }}
+                        />
+                      )}
+                      <Chip
+                        label={getStoreName(previewProduct)}
+                        size="small"
+                        variant="outlined"
+                        sx={{ fontWeight: 700, borderRadius: 2, borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)', color: currentTheme.text }}
+                      />
+                    </Stack>
+
+                    <Typography variant="h5" fontWeight={800} sx={{ color: currentTheme.text, mb: 0.5 }}>
+                      {previewProduct.name}
+                    </Typography>
+
+                    {previewProduct.description && (() => {
+                      let rawLines = previewProduct.description.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+                      if (rawLines.length === 1) {
+                        const raw = rawLines[0];
+                        const emojiOrBulletSplit = raw
+                          .split(/(?=[•\-*\u2600-\u27BF\u1F300-\u1F9FF])/)
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        if (emojiOrBulletSplit.length > 1) {
+                          rawLines = emojiOrBulletSplit;
+                        } else {
+                          const dotSplit = raw.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+                          if (dotSplit.length > 1) {
+                            rawLines = dotSplit;
+                          }
+                        }
+                      }
+
+                      return (
+                        <Stack spacing={0.65} sx={{ mt: 1 }}>
+                          {rawLines.map((line, idx) => {
+                            const cleanLine = line.replace(/^[•\-*\s]+/, '').trim();
+                            if (!cleanLine) return null;
+                            return (
+                              <Box key={idx} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                                <Typography
+                                  component="span"
+                                  sx={{
+                                    color: currentTheme.info || '#3b82f6',
+                                    fontWeight: 900,
+                                    fontSize: '0.95rem',
+                                    lineHeight: 1.4,
+                                    userSelect: 'none',
+                                  }}
+                                >
+                                  •
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.5, wordBreak: 'break-word' }}>
+                                  {cleanLine}
+                                </Typography>
+                              </Box>
+                            );
+                          })}
+                        </Stack>
+                      );
+                    })()}
+                  </Box>
+                </Box>
+
+                {/* Metrics Grid */}
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+                  <Paper
+                    variant="outlined"
+                    sx={{ p: 1.75, borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', bgcolor: isDark ? '#1e293b' : '#f8fafc' }}
+                  >
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Category</Typography>
+                    <Typography variant="body2" fontWeight={700} sx={{ color: currentTheme.text, mt: 0.25 }}>
+                      {previewProduct.categoryName || previewProduct.categoryId || '—'}
+                    </Typography>
+                  </Paper>
+
+                  <Paper
+                    variant="outlined"
+                    sx={{ p: 1.75, borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', bgcolor: isDark ? '#1e293b' : '#f8fafc' }}
+                  >
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>SubCategory</Typography>
+                    <Typography variant="body2" fontWeight={700} sx={{ color: currentTheme.text, mt: 0.25 }}>
+                      {previewProduct.subCategoryName || previewProduct.subCategoryId || '—'}
+                    </Typography>
+                  </Paper>
+
+                  <Paper
+                    variant="outlined"
+                    sx={{ p: 1.75, borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', bgcolor: isDark ? '#1e293b' : '#f8fafc' }}
+                  >
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Assigned Store</Typography>
+                    <Typography variant="body2" fontWeight={700} sx={{ color: currentTheme.text, mt: 0.25 }} noWrap title={getStoreName(previewProduct)}>
+                      {getStoreName(previewProduct)}
+                    </Typography>
+                  </Paper>
+
+                  <Paper
+                    variant="outlined"
+                    sx={{ p: 1.75, borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', bgcolor: isDark ? '#1e293b' : '#f8fafc' }}
+                  >
+                    <Typography variant="caption" color="text.secondary" fontWeight={600}>Total Variants</Typography>
+                    <Typography variant="body2" fontWeight={800} color="primary.main" sx={{ mt: 0.25 }}>
+                      {previewProduct.variants?.length || 0} variant(s)
+                    </Typography>
+                  </Paper>
+                </Box>
+
+                {/* Variants List Section */}
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={800} sx={{ color: currentTheme.text, mb: 1.5 }}>
+                    Variants & Pricing ({previewProduct.variants?.length || 0})
+                  </Typography>
+
+                  {previewProduct.variants && previewProduct.variants.length > 0 ? (
+                    <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', bgcolor: isDark ? '#1e293b' : '#ffffff' }}>
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.04)' : '#f1f5f9' }}>
+                            <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>Variant Name</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>Price</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>Stock Level</TableCell>
+                            <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>Stock Status</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {previewProduct.variants.map((v: any, idx: number) => {
+                            const stockNum = Number(v.stock) || 0;
+                            const isOutOfStock = stockNum === 0;
+                            const isLowStock = stockNum > 0 && stockNum <= 10;
+
+                            return (
+                              <TableRow key={v.id || idx} hover>
+                                <TableCell sx={{ fontWeight: 600, color: currentTheme.text }}>
+                                  {v.name || `Variant #${idx + 1}`}
+                                </TableCell>
+                                <TableCell sx={{ fontWeight: 700, color: currentTheme.success }}>
+                                  {v.price !== undefined && v.price !== null ? `₹${v.price}` : '—'}
+                                </TableCell>
+                                <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>
+                                  {stockNum} units
+                                </TableCell>
+                                <TableCell>
+                                  <Chip
+                                    label={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
+                                    size="small"
+                                    color={isOutOfStock ? 'error' : isLowStock ? 'warning' : 'success'}
+                                    variant="outlined"
+                                    sx={{ height: 22, fontSize: '0.7rem', fontWeight: 700, borderRadius: 1.5 }}
+                                  />
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  ) : (
+                    <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', borderRadius: 3, borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', bgcolor: isDark ? '#1e293b' : '#ffffff' }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No specific variants configured for this product.
+                      </Typography>
+                    </Paper>
+                  )}
+                </Box>
+              </Stack>
+            </DialogContent>
+
+            <DialogActions sx={{ p: 2.5, px: 3.5, borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`, justifyContent: 'space-between', bgcolor: isDark ? '#0f172a' : '#ffffff' }}>
+              <Button
+                onClick={() => setPreviewProduct(null)}
+                variant="outlined"
+                sx={{
+                  borderRadius: 2.5,
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.15)',
+                  color: currentTheme.text,
+                  bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
+                }}
+              >
+                Close
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<EditIcon />}
+                onClick={() => {
+                  const target = previewProduct;
+                  setPreviewProduct(null);
+                  handleEdit(target);
+                }}
+                sx={{
+                  borderRadius: 2.5,
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  background: currentTheme.accentGradient,
+                }}
+              >
+                Edit Product
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
+
       {/* Create/Edit Modal */}
       <Dialog
         open={showModal}
@@ -1338,7 +1902,7 @@ export default function ProductList() {
             {editingProduct ? 'Edit Product' : 'Create Product'}
           </Typography>
         </DialogTitle>
-        <DialogContent dividers sx={{ borderColor: currentTheme.border }}>
+        <DialogContent dividers sx={{ borderColor: currentTheme.border, p: { xs: 2, sm: 3 }, overflowY: 'auto' }}>
           {showModal && (
             <ProductForm
               key={editingProduct?.id ?? 'new'}

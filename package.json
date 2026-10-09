@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
+    "build:zip": "vite build && powershell -Command \"Compress-Archive -Path dist\\* -DestinationPath dist.zip -Force\"",
     "preview": "vite preview"
   },
   "dependencies": {

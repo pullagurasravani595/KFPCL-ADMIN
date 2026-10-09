@@ -74,6 +74,12 @@ export default function SubCategoryList() {
   const [currentPage, setCurrentPage] = useState(1);
   const { handleError } = useErrorHandler();
 
+  useEffect(() => {
+    const parsedId = categoryId ? parseInt(categoryId) : 0;
+    setSelectedCategoryId(parsedId);
+    setCurrentPage(1);
+  }, [categoryId]);
+
   // RTK Query hooks
   const { data: categoriesData, isError: isCatError, error: catError } = useGetCategoriesQuery();
   const categories = categoriesData || [];
@@ -99,45 +105,98 @@ export default function SubCategoryList() {
   const isError = isAllError || isCatSubError || isCatError;
   const error = allError || catSubError || catError;
   const categoryResponse = catSubCategories || [];
-  const hasCategoryMetadata = categoryResponse.some(
-    (subCategory) => Boolean(subCategory.categoryId) || Boolean(subCategory.categoryName),
-  );
-  const categorySubCategories = hasCategoryMetadata
-    ? categoryResponse.filter(
-    (subCategory) => {
-      const selectedCategory = categories.find(
-        (category) => String(category.id) === String(selectedCategoryId),
-      );
-      return (
-        String(subCategory.categoryId) === String(selectedCategoryId) ||
-        (Boolean(subCategory.categoryName) &&
-          subCategory.categoryName?.trim().toLowerCase() === selectedCategory?.name?.trim().toLowerCase())
-      );
-    },
-      )
-    : categoryResponse;
-  const allCategorySubCategories = (allSubCategories || []).filter(
-    (subCategory) => {
-      const selectedCategory = categories.find(
-        (category) => String(category.id) === String(selectedCategoryId),
-      );
-      return (
-        String(subCategory.categoryId) === String(selectedCategoryId) ||
-        (Boolean(subCategory.categoryName) &&
-          subCategory.categoryName?.trim().toLowerCase() === selectedCategory?.name?.trim().toLowerCase())
-      );
-    },
-  );
-  const subCategories = selectedCategoryId
-    ? categorySubCategories.length
-      ? categorySubCategories
-      : allCategorySubCategories
-    : allSubCategories || [];
+
+  const legacySubCategoryCategoryIds: Record<string, number> = {
+    'makeup & cosmetics': 17,
+    'personal hygiene': 17,
+    atta: 19,
+    'dals & pulses': 19,
+    millets: 19,
+    oil: 19,
+    'powder & spices': 20,
+    'briyani leaves': 20,
+    'instant coffee': 21,
+    'sauces & spreads': 21,
+    'namkeen & chips': 21,
+    'soft drinks': 21,
+    'rava / sooji': 22,
+    rice: 22,
+    almonds: 23,
+    'raisins & sultanas': 23,
+    dates: 23,
+    'instant noodles & pasta': 24,
+    'soup & instant soup mixes': 24,
+    'cooking pastes & purees': 24,
+  };
+
+  const getCategoryName = (sc: any) => {
+    if (sc.categoryName) return sc.categoryName;
+    const resolvedCatId = Number(
+      sc.categoryId ??
+        sc.category_id ??
+        sc.subCategoryCategoryId ??
+        (typeof sc.category === 'object' ? sc.category?.id : typeof sc.category === 'number' ? sc.category : 0),
+    );
+    if (resolvedCatId) {
+      const found = categories.find((c) => Number(c.id) === resolvedCatId);
+      if (found?.name) return found.name;
+    }
+    const subNameLower = String(sc.name || '').trim().toLowerCase();
+    const legacyId = legacySubCategoryCategoryIds[subNameLower];
+    if (legacyId) {
+      const found = categories.find((c) => Number(c.id) === legacyId);
+      if (found?.name) return found.name;
+    }
+    return '—';
+  };
+
+  const isMatchCategory = (subCategory: any) => {
+    if (!selectedCategoryId || selectedCategoryId === 0) return true;
+
+    const selectedCategory = categories.find(
+      (c) => String(c.id) === String(selectedCategoryId),
+    );
+
+    const resolvedCatId = Number(
+      subCategory.categoryId ??
+        subCategory.category_id ??
+        subCategory.subCategoryCategoryId ??
+        (typeof subCategory.category === 'object' ? subCategory.category?.id : typeof subCategory.category === 'number' ? subCategory.category : 0),
+    );
+
+    if (resolvedCatId && resolvedCatId === selectedCategoryId) {
+      return true;
+    }
+
+    const subNameLower = String(subCategory.name || '').trim().toLowerCase();
+    const legacyCatId = legacySubCategoryCategoryIds[subNameLower];
+    if (legacyCatId && legacyCatId === selectedCategoryId) {
+      return true;
+    }
+
+    if (
+      subCategory.categoryName &&
+      selectedCategory?.name &&
+      subCategory.categoryName.trim().toLowerCase() === selectedCategory.name.trim().toLowerCase()
+    ) {
+      return true;
+    }
+
+    return false;
+  };
+
+  const rawSubCategories =
+    selectedCategoryId && catSubCategories && catSubCategories.length
+      ? catSubCategories
+      : allSubCategories || [];
+
+  const subCategories = rawSubCategories.filter(isMatchCategory);
 
   const filteredSubCategories = subCategories.filter((sc) =>
     searchKeyword
       ? sc.name.toLowerCase().includes(searchKeyword.toLowerCase()) ||
-        (sc.description && sc.description.toLowerCase().includes(searchKeyword.toLowerCase()))
+        (sc.description && sc.description.toLowerCase().includes(searchKeyword.toLowerCase())) ||
+        getCategoryName(sc).toLowerCase().includes(searchKeyword.toLowerCase())
       : true,
   );
 
@@ -377,6 +436,9 @@ export default function SubCategoryList() {
                       </TableCell>
                       <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>Name</TableCell>
                       <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>
+                        Category
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>
                         Description
                       </TableCell>
                       <TableCell sx={{ fontWeight: 700, color: currentTheme.text }}>
@@ -445,6 +507,21 @@ export default function SubCategoryList() {
                             <Typography fontWeight={600} sx={{ color: currentTheme.text }}>
                               {sc.name}
                             </Typography>
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              label={getCategoryName(sc)}
+                              size="small"
+                              variant="outlined"
+                              sx={{
+                                fontWeight: 600,
+                                color: currentTheme.accent,
+                                borderColor: currentTheme.border,
+                                borderRadius: 2,
+                                background: currentTheme.chipBg,
+                              }}
+                            />
+                            
                           </TableCell>
                           <TableCell>
                             <Typography
@@ -539,7 +616,7 @@ export default function SubCategoryList() {
                     </AnimatePresence>
                     {!currentData.length && (
                       <TableRow>
-                        <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
+                        <TableCell colSpan={7} align="center" sx={{ py: 8 }}>
                           <Typography variant="h6" fontWeight={700} color="text.primary">
                             {searchKeyword ? 'No subcategories found' : 'No subcategories available'}
                           </Typography>
@@ -612,7 +689,11 @@ export default function SubCategoryList() {
           <SubCategoryForm
             key={editingSub?.id ?? 'new-subcategory'}
             initialData={editingSub || undefined}
-            categoryId={selectedCategoryId}
+            categoryId={
+              editingSub
+                ? (editingSub.categoryId || editingSub.category_id || (typeof editingSub.category === 'object' ? editingSub.category?.id : 0) || selectedCategoryId)
+                : selectedCategoryId
+            }
             onSave={handleSave}
             onClose={() => {
               setShowModal(false);

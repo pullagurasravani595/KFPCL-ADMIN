@@ -282,10 +282,11 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                   inset: 1,
                   borderRadius: 999,
                   background: isDark
-                    ? 'linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.05) 38%, rgba(255,255,255,0) 100%)'
-                    : 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0) 100%)',
+                    ? 'linear-gradient(180deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 100%)'
+                    : 'linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.08) 38%, rgba(255,255,255,0) 100%)',
                   pointerEvents: 'none',
                   zIndex: 0,
+                  transition: 'opacity 0.2s ease',
                 },
                 '&::after': {
                   content: '""',
@@ -309,22 +310,35 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                   transform: 'translateY(0) scale(0.985)',
                 },
                 '&.Mui-disabled': {
-                  opacity: 0.58,
+                  opacity: 0.65,
                   boxShadow: 'none',
-                  filter: 'grayscale(0.08)',
+                  filter: 'none',
+                  '&::before': {
+                    opacity: 0.2,
+                  },
                 },
               },
               contained: {
                 background: `${
                   isDark
                     ? 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 34%, rgba(255,255,255,0) 100%)'
-                    : 'linear-gradient(180deg, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.14) 34%, rgba(255,255,255,0) 100%)'
+                    : 'linear-gradient(180deg, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0.08) 34%, rgba(255,255,255,0) 100%)'
                 }, ${currentTheme.accentGradient}`,
                 border: `1px solid ${alpha('#ffffff', isDark ? 0.16 : 0.22)}`,
                 boxShadow: isDark
                   ? `0 20px 40px ${alpha('#020617', 0.42)}, inset 0 1px 0 ${alpha('#ffffff', 0.18)}, inset 0 -10px 18px ${alpha('#1e1b4b', 0.22)}, 0 0 0 1px ${alpha(currentTheme.accent, 0.08)}`
                   : `0 18px 34px ${currentTheme.glow}, inset 0 1px 0 ${alpha('#ffffff', 0.58)}, inset 0 -10px 18px ${alpha('#312e81', 0.18)}, 0 0 0 1px ${alpha('#ffffff', 0.22)}`,
-                color: '#ffffff',
+                color: '#ffffff !important',
+                '& .MuiButton-startIcon, & .MuiButton-endIcon': {
+                  color: '#ffffff !important',
+                },
+                '&.Mui-disabled': {
+                  color: '#ffffff !important',
+                  background: currentTheme.accentGradient,
+                  '& .MuiButton-startIcon, & .MuiButton-endIcon': {
+                    color: '#ffffff !important',
+                  },
+                },
                 '&:hover': {
                   background: `${
                     isDark

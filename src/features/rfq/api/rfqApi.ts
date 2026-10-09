@@ -19,12 +19,15 @@ export interface RfqItem {
   storeName?: string;
   assignedStore?: string;
   supplierName?: string;
+  product?: any;
+  productId?: number | string;
   status?: string;
   isAccepted?: boolean;
   isRejected?: boolean;
   quotation?: { status?: string; isAccepted?: boolean; isRejected?: boolean } | null;
   quantity?: number | string;
   targetPrice?: number;
+  price?: number | string;
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -160,6 +163,7 @@ export const normalizeRfqItem = (item: any): RfqItem => {
       item.requestedProduct ??
       item.requestedItem ??
       '',
+    productId: item.productId ?? item.product?.id ?? item.product_id ?? undefined,
     buyerName:
       item.buyerName ??
       item.buyer?.name ??
@@ -195,16 +199,22 @@ export const normalizeRfqItem = (item: any): RfqItem => {
       item.store?.name ??
       '',
     assignedStore:
-      typeof item.assignedStore === 'string'
+      (typeof item.assignedStore === 'string'
         ? item.assignedStore
-        : item.assignedStore?.name ?? item.assignedStore?.storeName ?? '',
+        : item.assignedStore?.name ?? item.assignedStore?.storeName ?? '') ||
+      item.product?.storeName ||
+      item.product?.store?.name ||
+      item.sellerStore?.name ||
+      (typeof item.sellerStore === 'string' ? item.sellerStore : '') ||
+      '',
+    product: item.product ?? null,
     supplierName:
       item.supplierName ??
       (typeof item.supplier === 'string' ? item.supplier : item.supplier?.name) ??
       item.supplier?.name ??
       item.vendorName ??
-      item.storeName ??
-      item.store?.name ??
+      item.product?.storeName ??
+      item.product?.store?.name ??
       'Awaiting response',
     status: item.status ?? item.rfqStatus ?? 'Pending',
     isAccepted: Boolean(item.isAccepted || item.status?.toUpperCase() === 'ACCEPTED'),
@@ -215,7 +225,12 @@ export const normalizeRfqItem = (item: any): RfqItem => {
       item.requestedQuantity ??
       item.qty ??
       undefined,
-    targetPrice: Number(item.targetPrice ?? item.expectedPrice ?? item.budget ?? 0) || undefined,
+    price:
+      item.price !== undefined && item.price !== null && item.price !== ''
+        ? item.price
+        : item.targetPrice ?? item.expectedPrice ?? item.budget ?? undefined,
+    targetPrice:
+      Number(item.price ?? item.targetPrice ?? item.expectedPrice ?? item.budget ?? 0) || undefined,
     notes: item.notes ?? item.message ?? item.comment ?? item.remarks ?? '',
     createdAt: item.createdAt ?? item.createdDate ?? item.date ?? new Date().toISOString(),
     updatedAt: item.updatedAt ?? item.updatedDate ?? undefined,

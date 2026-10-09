@@ -147,7 +147,6 @@ export default function StoreTypePage() {
               ['Email', storeDetails.email || 'Not added'],
               ['Address', storeDetails.address || 'Not added'],
               ['City', storeDetails.city || 'Not added'],
-              ['Pincode', storeDetails.pincode || 'Not added'],
               ['Status', storeDetails.active ? 'Active' : 'Inactive'],
             ].map(([label, value]) => <Box key={label}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography fontWeight={700}>{value}</Typography></Box>)}
           </Stack>

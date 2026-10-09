@@ -3,6 +3,8 @@ import toast from 'react-hot-toast';
 import { Search, Plus, Pencil, Trash2, X, Eye } from 'lucide-react';
 import ReusableTable from '../../../components/common/ReusableTable';
 import ConfirmDialog from '../../../components/ConfirmDialog';
+import { useGetCategoriesQuery } from '../../category/components/api/categoryApi';
+import { useGetProductsQuery } from '../../products/api/productApi';
 
 type DiscountType = 'Amount' | 'Percent';
 
@@ -23,20 +25,20 @@ type Discount = {
   products: string[];
 };
 
-const categories = ['Breakfast', 'Lunch', 'Dinner', 'Beverages', 'Meat and Fish', 'Dessert'];
-
-const productOptions = [
-  'Chicken Burger',
-  'Veg Burger',
-  'Pizza',
-  'Pasta',
-  'Fried Rice',
-  'Noodles',
-  'Coffee',
-  'Ice Cream',
-];
-
 export default function DiscountPage() {
+  const { data: categoriesData } = useGetCategoriesQuery();
+  const { data: productsData } = useGetProductsQuery({});
+
+  const categories = useMemo(() => {
+    if (!categoriesData) return [];
+    return categoriesData.map((cat: any) => cat.name || cat.categoryName).filter(Boolean);
+  }, [categoriesData]);
+
+  const productOptions = useMemo(() => {
+    if (!productsData) return [];
+    return productsData.map((prod: any) => prod.name).filter(Boolean);
+  }, [productsData]);
+
   const [viewer, setViewer] = useState<Discount | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Discount | null>(null);
@@ -75,13 +77,13 @@ export default function DiscountPage() {
 
   const categorySuggestions = useMemo(() => {
     if (!categorySearch) return categories;
-    return categories.filter((c) => c.toLowerCase().includes(categorySearch.toLowerCase()));
-  }, [categorySearch]);
+    return categories.filter((c: string) => c.toLowerCase().includes(categorySearch.toLowerCase()));
+  }, [categorySearch, categories]);
 
   const filteredProducts = useMemo(() => {
     if (!productInput) return productOptions;
-    return productOptions.filter((p) => p.toLowerCase().includes(productInput.toLowerCase()));
-  }, [productInput]);
+    return productOptions.filter((p: string) => p.toLowerCase().includes(productInput.toLowerCase()));
+  }, [productInput, productOptions]);
 
   const resetForm = () => {
     setForm(emptyForm);

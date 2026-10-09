@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Box, Chip, InputAdornment, MenuItem, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Box, Chip, InputAdornment, MenuItem, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography, Alert } from '@mui/material';
 import { Inventory2, Search, WarningAmber } from '@mui/icons-material';
 import { GlassCard, GlassPageHeader, GradientText } from '@components/glassmorphism/GlassComponents';
-import { mockInventory } from '../mockData';
 import { useGetProductsQuery } from '@features/products/api/productApi';
 
 export default function InventoryManagementPage() {
@@ -21,7 +20,7 @@ export default function InventoryManagementPage() {
         value: Number(product.price || 0) * Number(product.stock || 0),
         status: Number(product.stock || 0) === 0 ? 'Out of stock' : Number(product.stock || 0) <= 10 ? 'Low stock' : 'Healthy',
       }))
-    : isError ? mockInventory : [];
+    : [];
   const products = useMemo(() => inventory.filter((item) => `${item.name} ${item.sku} ${item.category}`.toLowerCase().includes(search.toLowerCase()) && (status === 'all' || item.status === status)), [inventory, search, status]);
   const totalValue = inventory.reduce((sum, item) => sum + item.value, 0);
   const statusColor = (value: string) => value === 'Healthy' ? 'success' : value === 'Low stock' ? 'warning' : 'error';

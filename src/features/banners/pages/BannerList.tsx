@@ -365,6 +365,97 @@ function BannerCard({ banner, onEdit, onToggleStatus, onDelete }: BannerCardProp
           </Box>
         )}
 
+        {/* Text Overlay ON Top of Image */}
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(to top, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.5) 60%, rgba(0,0,0,0.15) 100%)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            p: 1.5,
+            zIndex: 1,
+            pointerEvents: 'none',
+          }}
+        >
+          <Typography
+            variant="subtitle2"
+            sx={{
+              fontWeight: 800,
+              color: '#ffffff',
+              fontSize: { xs: '0.8rem', sm: '0.9rem' },
+              lineHeight: 1.2,
+              textShadow: '0 2px 6px rgba(0,0,0,0.8)',
+              mb: banner.subtitle ? 0.25 : 0.5,
+            }}
+          >
+            {banner.overlayTitle || banner.name || banner.title}
+          </Typography>
+
+          {banner.subtitle && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'rgba(255, 255, 255, 0.9)',
+                fontSize: { xs: '0.65rem', sm: '0.7rem' },
+                lineHeight: 1.25,
+                textShadow: '0 1px 3px rgba(0,0,0,0.7)',
+                mb: 0.75,
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
+            >
+              {banner.subtitle}
+            </Typography>
+          )}
+
+          {(banner.ctaText || banner.ctaSecondary) && (
+            <Stack direction="row" spacing={0.75}>
+              {banner.ctaText && (
+                <Box
+                  sx={{
+                    px: 1.25,
+                    py: 0.25,
+                    borderRadius: 999,
+                    background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: '0.65rem',
+                    boxShadow: '0 2px 8px rgba(79, 70, 229, 0.4)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {banner.ctaText}
+                </Box>
+              )}
+              {banner.ctaSecondary && (
+                <Box
+                  sx={{
+                    px: 1.25,
+                    py: 0.25,
+                    borderRadius: 999,
+                    background: 'rgba(255, 255, 255, 0.22)',
+                    backdropFilter: 'blur(4px)',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: '0.65rem',
+                    border: '1px solid rgba(255, 255, 255, 0.4)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {banner.ctaSecondary}
+                </Box>
+              )}
+            </Stack>
+          )}
+        </Box>
+
         {/* Status Badge */}
         <Chip
           label={banner.isActive ? 'Active' : 'Inactive'}
@@ -379,6 +470,7 @@ function BannerCard({ banner, onEdit, onToggleStatus, onDelete }: BannerCardProp
             color: 'white',
             fontWeight: 600,
             fontSize: { xs: '0.7rem', sm: '0.75rem' },
+            zIndex: 2,
           }}
         />
 
@@ -396,6 +488,7 @@ function BannerCard({ banner, onEdit, onToggleStatus, onDelete }: BannerCardProp
               color: 'white',
               fontWeight: 600,
               fontSize: { xs: '0.7rem', sm: '0.75rem' },
+              zIndex: 2,
             }}
           />
         )}

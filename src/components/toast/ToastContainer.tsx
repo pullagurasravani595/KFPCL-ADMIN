@@ -7,8 +7,8 @@ import {
   Info as InfoIcon,
   Close as CloseIcon,
 } from '@mui/icons-material';
-import { Box, IconButton, Typography, keyframes } from '@mui/material';
-import notificationSound from '../../features/notifications/universfield-new-notification-036-485897.mp3';
+import { Box, IconButton, Typography, keyframes, useTheme, alpha } from '@mui/material';
+import { playRfqNotificationSound } from '../../utils/soundNotification';
 
 const slideIn = keyframes`
   from {
@@ -48,25 +48,25 @@ const toastConfig = {
   success: {
     icon: SuccessIcon,
     gradient: 'linear-gradient(135deg, #4ade80 0%, #22c55e 100%)',
-    bgColor: 'rgba(34, 197, 94, 0.1)',
+    bgColor: 'rgba(34, 197, 94, 0.15)',
     borderColor: '#22c55e',
   },
   error: {
     icon: ErrorIcon,
     gradient: 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)',
-    bgColor: 'rgba(239, 68, 68, 0.1)',
+    bgColor: 'rgba(239, 68, 68, 0.15)',
     borderColor: '#ef4444',
   },
   warning: {
     icon: WarningIcon,
     gradient: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
-    bgColor: 'rgba(245, 158, 11, 0.1)',
+    bgColor: 'rgba(245, 158, 11, 0.15)',
     borderColor: '#f59e0b',
   },
   info: {
     icon: InfoIcon,
     gradient: 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)',
-    bgColor: 'rgba(59, 130, 246, 0.1)',
+    bgColor: 'rgba(59, 130, 246, 0.15)',
     borderColor: '#3b82f6',
   },
 };
@@ -87,12 +87,7 @@ class ToastManager {
   }
 
   private playSound() {
-    try {
-      const audio = new Audio(notificationSound);
-      audio.play().catch(err => console.debug('Audio play blocked or failed:', err));
-    } catch (e) {
-      console.error('Error playing notification sound:', e);
-    }
+    playRfqNotificationSound();
   }
 
   add(options: ToastOptions) {
@@ -150,6 +145,8 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
   toast: toastItem,
   onRemove,
 }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const config = toastConfig[toastItem.type];
   const Icon = config.icon;
 
@@ -168,28 +165,22 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
       <Box
         sx={{
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           gap: 1.5,
-          p: 2,
+          py: 1.25,
+          px: 2,
           minWidth: 320,
-          maxWidth: 420,
-          background: 'rgba(255, 255, 255, 0.98)',
+          maxWidth: 450,
+          background: isDark ? 'rgba(15, 23, 42, 0.96)' : '#ffffff',
           backdropFilter: 'blur(20px)',
-          borderRadius: 3,
-          border: `1px solid ${config.borderColor}`,
-          boxShadow: `0 10px 40px ${config.bgColor}, 0 4px 12px rgba(0,0,0,0.1)`,
+          borderRadius: '50px',
+          border: `1.5px solid ${config.borderColor}`,
+          boxShadow: isDark
+            ? '0 10px 30px rgba(0, 0, 0, 0.6), 0 0 15px rgba(0, 0, 0, 0.4)'
+            : '0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
           position: 'relative',
           overflow: 'hidden',
           animation: `${slideIn} 0.3s ease-out`,
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: 4,
-            height: '100%',
-            background: config.gradient,
-          },
         }}
       >
         <Box
@@ -197,30 +188,32 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: 40,
-            height: 40,
+            width: 32,
+            height: 32,
             borderRadius: '50%',
-            background: config.bgColor,
+            background: config.borderColor,
+            color: '#ffffff',
             flexShrink: 0,
           }}
         >
-          <Icon sx={{ fontSize: 20, color: config.borderColor }} />
+          <Icon sx={{ fontSize: 18, color: '#ffffff' }} />
         </Box>
 
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0, py: 0.25 }}>
           <Typography
             variant="body2"
             sx={{
-              fontWeight: 500,
-              color: 'text.primary',
-              lineHeight: 1.5,
+              fontWeight: 700,
+              color: isDark ? '#f8fafc' : '#0f172a',
+              lineHeight: 1.4,
+              fontSize: '0.875rem',
             }}
           >
             {toastItem.message}
           </Typography>
 
           {toastItem.action && (
-            <Box sx={{ mt: 1 }}>
+            <Box sx={{ mt: 0.5 }}>
               <Typography
                 component="button"
                 onClick={() => {
@@ -229,7 +222,7 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
                 }}
                 sx={{
                   fontSize: '0.75rem',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   color: config.borderColor,
                   background: 'none',
                   border: 'none',
@@ -252,28 +245,27 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
           onClick={() => onRemove(toastItem.id)}
           sx={{
             p: 0.5,
-            color: 'text.secondary',
+            color: isDark ? '#94a3b8' : '#64748b',
             '&:hover': {
-              color: 'text.primary',
-              backgroundColor: 'action.hover',
+              color: isDark ? '#ffffff' : '#0f172a',
+              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)',
             },
           }}
         >
           <CloseIcon sx={{ fontSize: 18 }} />
         </IconButton>
 
-        {/* Progress bar */}
+        {/* Progress bar line along bottom edge of pill */}
         {toastItem.duration && toastItem.duration > 0 && (
           <Box
             sx={{
               position: 'absolute',
               bottom: 0,
-              left: 0,
-              right: 0,
+              left: 16,
+              right: 16,
               height: 3,
+              borderRadius: '9999px',
               background: config.gradient,
-              borderBottomLeftRadius: 12,
-              borderBottomRightRadius: 12,
               animation: `shrink ${toastItem.duration}ms linear forwards`,
               '@keyframes shrink': {
                 from: { transform: 'scaleX(1)' },

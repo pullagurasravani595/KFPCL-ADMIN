@@ -212,6 +212,24 @@ export default function ProductForm({ initialData, onSave, onClose }: Props) {
   }, [initialData, productDetail]);
 
   useEffect(() => {
+    const activeDetailVariants = productDetail?.variants || initialData?.variants;
+    if (activeDetailVariants && activeDetailVariants.length > 0) {
+      setVariants(
+        activeDetailVariants.map((v: any, idx: number) => ({
+          id: v.id,
+          name: v.name || '',
+          sku: v.sku || '',
+          price: Number(v.price || 0),
+          discountPrice: v.discountPrice,
+          stock: Number(v.stock || 0),
+          isActive: v.isActive ?? true,
+          displayOrder: Number(v.displayOrder || idx + 1),
+        })),
+      );
+    }
+  }, [productDetail, initialData]);
+
+  useEffect(() => {
     pendingGalleryUrlsRef.current = pendingGalleryUploads.map((item) => item.previewUrl);
   }, [pendingGalleryUploads]);
 

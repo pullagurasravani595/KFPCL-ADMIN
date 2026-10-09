@@ -8,6 +8,17 @@ import { PageMetaProvider } from '@app/context/PageMetaContext';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from '@app/store';
 
+// Prevent mouse wheel scrolling from accidentally incrementing/decrementing number inputs globally
+document.addEventListener(
+  'wheel',
+  () => {
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'number') {
+      document.activeElement.blur();
+    }
+  },
+  { passive: true }
+);
+
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 root.render(
   <React.StrictMode>

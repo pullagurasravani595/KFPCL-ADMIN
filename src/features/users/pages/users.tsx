@@ -361,20 +361,17 @@ export default function Users() {
               boxShadow: 'none',
               background: 'transparent',
               overflowX: 'hidden',
-              scrollbarWidth: 'none',
-              '&::-webkit-scrollbar': { display: 'none' },
-              msOverflowStyle: 'none',
             }}
           >
-            <Table sx={{ width: '100%' }}>
+            <Table sx={{ width: '100%', tableLayout: 'fixed' }}>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Buyer</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Phone</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Location</TableCell>
-                  <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>Created</TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 700, whiteSpace: 'nowrap', width: 120 }}>Actions</TableCell>
+                  <TableCell sx={{ fontWeight: 700, py: 1.75, pl: 2, pr: 1, width: '19%' }}>Buyer</TableCell>
+                  <TableCell sx={{ fontWeight: 700, py: 1.75, px: 1, width: '23%' }}>Phone</TableCell>
+                  <TableCell sx={{ fontWeight: 700, py: 1.75, px: 1, width: '19%' }}>Location</TableCell>
+                  <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap', py: 1.75, px: 1, width: '12%' }}>Status</TableCell>
+                  <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap', py: 1.75, px: 1, width: '12%' }}>Created</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700, whiteSpace: 'nowrap', py: 1.75, pr: 2, width: '15%' }}>Action</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -409,7 +406,7 @@ export default function Users() {
                       transition={{ duration: 0.3, delay: index * 0.04 }}
                     >
                       {/* Buyer name + company */}
-                      <TableCell>
+                      <TableCell sx={{ py: 1.5, pl: 2, pr: 1 }}>
                         <Stack direction="row" spacing={1.5} alignItems="center">
                           <Avatar
                             sx={{
@@ -436,9 +433,9 @@ export default function Users() {
                       </TableCell>
 
                       {/* Phone + email */}
-                      <TableCell>
+                      <TableCell sx={{ py: 1.5, px: 1 }}>
                         <Stack direction="row" spacing={0.5} alignItems="center">
-                          <Typography fontFamily="monospace" variant="body2">
+                          <Typography fontFamily="monospace" variant="body2" noWrap>
                             {showPhone === customer.id ? customer.phoneNumber : maskPhone(customer.phoneNumber)}
                           </Typography>
                           <IconButton size="small" onClick={() => setShowPhone(showPhone === customer.id ? null : customer.id)}>
@@ -453,8 +450,8 @@ export default function Users() {
                       </TableCell>
 
                       {/* Location */}
-                      <TableCell>
-                        <Typography variant="body2">
+                      <TableCell sx={{ py: 1.5, px: 1 }}>
+                        <Typography variant="body2" title={[customer.city, customer.state].filter(Boolean).join(', ')}>
                           {[customer.city, customer.state].filter(Boolean).join(', ') || (
                             <Typography component="span" color="text.disabled">—</Typography>
                           )}
@@ -462,20 +459,20 @@ export default function Users() {
                       </TableCell>
 
                       {/* Status */}
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell sx={{ whiteSpace: 'nowrap', py: 1.5, px: 1 }}>
                         <StatusBadge status={customer.status} />
                       </TableCell>
 
                       {/* Created */}
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell sx={{ whiteSpace: 'nowrap', py: 1.5, px: 1 }}>
                         <Typography color="text.secondary" variant="body2" noWrap>
                           {formatDate(customer.createdAt)}
                         </Typography>
                       </TableCell>
 
                       {/* Actions */}
-                      <TableCell align="center" sx={{ whiteSpace: 'nowrap', width: 120 }}>
-                        <Stack direction="row" spacing={0.25} justifyContent="center">
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', py: 1.5, pr: 2 }}>
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center">
                           <Tooltip title="View full details">
                             <IconButton color="primary" size="small" onClick={() => setViewBuyerId(customer.id)}>
                               <VisibilityIcon fontSize="small" />
@@ -537,56 +534,65 @@ export default function Users() {
             </Box>
           ) : buyer ? (
             <Stack spacing={2}>
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                 <Avatar sx={{ bgcolor: 'success.main', width: 52, height: 52 }}>
                   <PersonIcon />
                 </Avatar>
                 <Box>
-                  <Typography variant="h6" fontWeight={800}>{buyer.name || 'Unnamed buyer'}</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 800 }}>{buyer.name || 'Unnamed buyer'}</Typography>
                   <Typography variant="body2" color="text.secondary">Buyer ID: #{buyer.id}</Typography>
                 </Box>
               </Stack>
               <Divider />
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <Box sx={{ flex: 1 }}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                  gap: 2.5,
+                  pt: 1,
+                  '& > div': { minWidth: 0 },
+                }}
+              >
+                <Box>
                   <Typography variant="caption" color="text.secondary">Full name</Typography>
-                  <Typography fontWeight={600}>{buyer.name || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.name || '—'}</Typography>
                 </Box>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">Mobile number</Typography>
-                  <Typography fontWeight={600}>{buyer.phoneNumber || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.phoneNumber || '—'}</Typography>
                 </Box>
-              </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">Email address</Typography>
-                  <Typography fontWeight={600}>{buyer.email || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{buyer.email || '—'}</Typography>
                 </Box>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">Business name</Typography>
-                  <Typography fontWeight={600}>{buyer.companyName || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.companyName || '—'}</Typography>
                 </Box>
-              </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">Business type</Typography>
-                  <Typography fontWeight={600}>{buyer.businessType?.replace(/_/g, ' ') || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.businessType?.replace(/_/g, ' ') || '—'}</Typography>
                 </Box>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">State</Typography>
-                  <Typography fontWeight={600}>{buyer.state || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.state || '—'}</Typography>
                 </Box>
-              </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">City</Typography>
-                  <Typography fontWeight={600}>{buyer.city || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{buyer.city || '—'}</Typography>
                 </Box>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">GSTIN</Typography>
-                  <Typography fontWeight={600} fontFamily="monospace">{buyer.gstin || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, fontFamily: 'monospace', wordBreak: 'break-word' }}>{buyer.gstin || '—'}</Typography>
                   {resolveDocUrl(buyer.gstinPhotoUrl) && (
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.75 }}>
                       <Box
                         component="img"
                         src={resolveDocUrl(buyer.gstinPhotoUrl)!}
@@ -629,16 +635,16 @@ export default function Users() {
                     </Stack>
                   )}
                 </Box>
-              </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">PAN number</Typography>
-                  <Typography fontWeight={600} fontFamily="monospace">{buyer.panCardNumber || '—'}</Typography>
+                  <Typography sx={{ fontWeight: 600, fontFamily: 'monospace', wordBreak: 'break-word' }}>{buyer.panCardNumber || '—'}</Typography>
                 </Box>
-                <Box sx={{ flex: 1 }}>
+
+                <Box>
                   <Typography variant="caption" color="text.secondary">PAN card image</Typography>
                   {resolveDocUrl(buyer.panCardImage) ? (
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }}>
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.75 }}>
                       <Box
                         component="img"
                         src={resolveDocUrl(buyer.panCardImage)!}
@@ -680,19 +686,21 @@ export default function Users() {
                       </Button>
                     </Stack>
                   ) : (
-                    <Typography fontWeight={600}>—</Typography>
+                    <Typography sx={{ fontWeight: 600 }}>—</Typography>
                   )}
                 </Box>
-              </Stack>
-              <Box>
-                <Typography variant="caption" color="text.secondary">Status</Typography>
-                <Box sx={{ mt: 0.5 }}>
-                  <StatusBadge status={buyer.status} />
+
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Status</Typography>
+                  <Box sx={{ mt: 0.5 }}>
+                    <StatusBadge status={buyer.status} />
+                  </Box>
                 </Box>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">Registered</Typography>
-                <Typography fontWeight={600}>{formatDate(buyer.createdAt)}</Typography>
+
+                <Box>
+                  <Typography variant="caption" color="text.secondary">Registered</Typography>
+                  <Typography sx={{ fontWeight: 600 }}>{formatDate(buyer.createdAt)}</Typography>
+                </Box>
               </Box>
             </Stack>
           ) : (
@@ -724,14 +732,16 @@ export default function Users() {
         maxWidth="md"
         fullWidth
         sx={{ zIndex: 1400 }}
-        PaperProps={{
-          sx: {
-            borderRadius: 3,
-            overflow: 'hidden',
-            bgcolor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-            backdropFilter: 'blur(20px)',
-            border: `1px solid ${alpha('#4f46e5', isDark ? 0.3 : 0.15)}`,
-            boxShadow: isDark ? '0 24px 48px rgba(0,0,0,0.5)' : '0 24px 48px rgba(79,70,229,0.18)',
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: 3,
+              overflow: 'hidden',
+              bgcolor: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+              backdropFilter: 'blur(20px)',
+              border: `1px solid ${alpha('#4f46e5', isDark ? 0.3 : 0.15)}`,
+              boxShadow: isDark ? '0 24px 48px rgba(0,0,0,0.5)' : '0 24px 48px rgba(79,70,229,0.18)',
+            },
           },
         }}
       >
@@ -746,10 +756,10 @@ export default function Users() {
             borderColor: 'divider',
           }}
         >
-          <Typography variant="h6" fontWeight={700} noWrap sx={{ maxWidth: { xs: '65%', sm: '80%' } }}>
+          <Typography variant="h6" noWrap sx={{ fontWeight: 700, maxWidth: { xs: '65%', sm: '80%' } }}>
             {previewDoc?.title}
           </Typography>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {previewDoc?.url && (
               <Tooltip title="Open in new tab">
                 <IconButton
@@ -827,7 +837,7 @@ export default function Users() {
               textAlign: 'center',
             }}
           >
-            <Typography variant="body1" fontWeight={600} color="text.secondary">
+            <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 600 }}>
               Direct preview could not be loaded.
             </Typography>
             {previewDoc?.url && (

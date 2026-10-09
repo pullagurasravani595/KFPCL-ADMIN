@@ -68,27 +68,26 @@ export default function AdminDashboard() {
   const rfqList = useMemo(() => rfqData?.rfqs || rfqData?.content || [], [rfqData]);
   const totalRfqs = rfqList.length;
 
-  // 3. Stored Quotes count from localStorage
-  const localQuotesCount = useMemo(() => {
-    if (typeof window === 'undefined') return 0;
-    try {
-      const q1 = JSON.parse(localStorage.getItem('kfpcl_admin_rfq_quotes') || '{}');
-      const q2 = JSON.parse(localStorage.getItem('anusha_admin_rfq_quotes') || '{}');
-      const keys = new Set([...Object.keys(q1), ...Object.keys(q2)]);
-      return keys.size;
-    } catch {
-      return 0;
-    }
-  }, []);
-
-  // 4. Total Quotations Count
+  // 3. Total Quotations Count
   const totalQuotations = useMemo(() => {
+    if (typeof summary?.totalQuotationSent === 'number') {
+      return summary.totalQuotationSent;
+    }
+    const rfqIds = new Set(rfqList.map((item: any) => String(item.id || item.rfqId)));
     const quotedItems = rfqList.filter((item: any) => {
-      const status = getRfqStatus(item, false);
+      const id = item.id || item.rfqId;
+      const hasLocalQuote = Boolean(
+        id &&
+          rfqIds.has(String(id)) &&
+          typeof window !== 'undefined' &&
+          (JSON.parse(localStorage.getItem('anusha_admin_rfq_quotes') || '{}')[id] ||
+            JSON.parse(localStorage.getItem('kfpcl_admin_rfq_quotes') || '{}')[id]),
+      );
+      const status = getRfqStatus(item, hasLocalQuote);
       return status === 'Quoted' || status === 'Accepted';
     });
-    return Math.max(quotedItems.length, localQuotesCount);
-  }, [rfqList, localQuotesCount]);
+    return quotedItems.length;
+  }, [summary, rfqList]);
 
   // 5. Total Buyers Count
   const totalBuyers = customersData?.customers?.length ?? 0;
@@ -168,99 +167,243 @@ export default function AdminDashboard() {
     ];
   }, [rfqList]);
 
-  const statusCard = (title: string, subtitle: string, total: number, loading: boolean, items: Array<{ label: string; value: number; color: string; icon: any }>) => (
-    <Paper sx={{ ...panelSx, p: { xs: 2, md: 2.5 }, height: '100%' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-        <Box>
-          <Typography variant="h6" fontWeight={900}>{title}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>{subtitle}</Typography>
-        </Box>
-        <Chip
-          label={loading ? 'Loading' : `${total} total`}
-          size="small"
-          sx={{ fontWeight: 800, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(79,70,229,0.08)' }}
-        />
-      </Stack>
-      <Stack spacing={1.5}>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const percent = total > 0 ? (item.value / total) * 100 : 0;
-          return (
-            <Box key={item.label}>
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.65 }}>
-                <Box sx={{ width: 30, height: 30, display: 'grid', placeItems: 'center', borderRadius: 2, color: item.color, bgcolor: alpha(item.color, isDark ? 0.18 : 0.1) }}>
-                  <Icon sx={{ fontSize: 17 }} />
-                </Box>
-                <Typography variant="body2" fontWeight={700} sx={{ flex: 1 }}>{item.label}</Typography>
-                <Typography variant="body2" fontWeight={900}>{loading ? '—' : item.value}</Typography>
-              </Stack>
-              <LinearProgress
-                variant="determinate"
-                value={loading ? 0 : percent}
-                sx={{ height: 6, borderRadius: 99, bgcolor: alpha(item.color, isDark ? 0.12 : 0.08), '& .MuiLinearProgress-bar': { borderRadius: 99, bgcolor: item.color } }}
-              />
-            </Box>
-          );
-        })}
-      </Stack>
+  const statusCard = (
+    title: string,
+    subtitle: string,
+    total: number,
+    loading: boolean,
+    items: Array<{ label: string; value: number; color: string; icon: any }>,
+    accentColor: string
+  ) => (
+    <Paper
+      component={motion.div}
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.25, ease: 'easeOut' }}
+      sx={{
+        ...panelSx,
+        p: { xs: 2.5, md: 3 },
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justify: 'space-between',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        border: `1px solid ${isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'}`,
+        '&:hover': {
+          borderColor: alpha(accentColor, 0.5),
+          boxShadow: isDark
+            ? `0 20px 45px -10px ${alpha(accentColor, 0.3)}, 0 0 20px ${alpha(accentColor, 0.15)}`
+            : `0 20px 45px -10px ${alpha(accentColor, 0.2)}, 0 4px 16px ${alpha(accentColor, 0.1)}`,
+          '& .card-header-chip': {
+            bgcolor: alpha(accentColor, isDark ? 0.25 : 0.15),
+            color: accentColor,
+            borderColor: alpha(accentColor, 0.4),
+          },
+        },
+      }}
+    >
+      <Box>
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2.5 }}>
+          <Box>
+            <Typography variant="h6" fontWeight={900} sx={{ letterSpacing: '-0.02em' }}>
+              {title}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
+              {subtitle}
+            </Typography>
+          </Box>
+          <Chip
+            className="card-header-chip"
+            label={loading ? 'Loading' : `${total} total`}
+            size="small"
+            variant="outlined"
+            sx={{
+              fontWeight: 800,
+              fontSize: '0.78rem',
+              borderRadius: 2,
+              px: 0.5,
+              transition: 'all 0.25s ease',
+              borderColor: 'transparent',
+              bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(79,70,229,0.08)',
+            }}
+          />
+        </Stack>
+
+        <Stack spacing={2}>
+          {items.map((item) => {
+            const Icon = item.icon;
+            const percent = total > 0 ? (item.value / total) * 100 : 0;
+            return (
+              <Box
+                key={item.label}
+                sx={{
+                  p: 1.25,
+                  borderRadius: 2.5,
+                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                  cursor: 'default',
+                  '&:hover': {
+                    bgcolor: alpha(item.color, isDark ? 0.14 : 0.06),
+                    transform: 'translateX(6px)',
+                    '& .status-icon-box': {
+                      transform: 'scale(1.15) rotate(4deg)',
+                      bgcolor: alpha(item.color, isDark ? 0.3 : 0.2),
+                    },
+                    '& .status-value': {
+                      color: item.color,
+                      transform: 'scale(1.05)',
+                    },
+                  },
+                }}
+              >
+                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.85 }}>
+                  <Box
+                    className="status-icon-box"
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      display: 'grid',
+                      placeItems: 'center',
+                      borderRadius: 2,
+                      color: item.color,
+                      bgcolor: alpha(item.color, isDark ? 0.18 : 0.1),
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <Icon sx={{ fontSize: 18 }} />
+                  </Box>
+                  <Typography variant="body2" fontWeight={700} sx={{ flex: 1 }}>
+                    {item.label}
+                  </Typography>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                      {loading ? '—' : `${percent.toFixed(0)}%`}
+                    </Typography>
+                    <Typography
+                      className="status-value"
+                      variant="body2"
+                      fontWeight={900}
+                      sx={{ minWidth: 24, textAlign: 'right', transition: 'all 0.2s ease' }}
+                    >
+                      {loading ? '—' : item.value}
+                    </Typography>
+                  </Stack>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={loading ? 0 : percent}
+                  sx={{
+                    height: 7,
+                    borderRadius: 99,
+                    bgcolor: alpha(item.color, isDark ? 0.12 : 0.08),
+                    '& .MuiLinearProgress-bar': {
+                      borderRadius: 99,
+                      background: `linear-gradient(90deg, ${item.color}, ${alpha(item.color, 0.8)})`,
+                    },
+                  }}
+                />
+              </Box>
+            );
+          })}
+        </Stack>
+      </Box>
     </Paper>
   );
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0, display: 'grid', gap: { xs: 2, md: 3 } }}>
+    <Box sx={{ width: '100%', minWidth: 0, display: 'grid', gap: { xs: 2.5, md: 3.5 } }}>
 
       {/* Header */}
-      <Paper sx={{ ...panelSx, p: { xs: 2, md: 2.5 } }}>
+      <Paper sx={{ ...panelSx, p: { xs: 2.5, md: 3 } }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
           <Box>
-            <Typography variant="h5" fontWeight={900} sx={{ letterSpacing: '-.035em' }}>Admin Dashboard</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: .5 }}>
-              {dayjs().format('dddd, DD MMMM YYYY')} · Operational overview
+            <Typography variant="h5" fontWeight={900} sx={{ letterSpacing: '-.035em' }}>
+              Admin Dashboard
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {dayjs().format('dddd, DD MMMM YYYY')} · Operational overview & real-time analytics
             </Typography>
           </Box>
         </Stack>
       </Paper>
 
-      {/* Platform Overview */}
+      {/* Platform Overview Metric Cards */}
       <Box>
-        <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={1}>Platform Overview</Typography>
-        <Grid container spacing={2} sx={{ mt: .25, alignItems: 'stretch' }}>
+        <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={1.2}>
+          Platform Overview
+        </Typography>
+        <Grid container spacing={2.5} sx={{ mt: 0.25, alignItems: 'stretch' }}>
           {dashboardFields.map((field, index) => {
             const Icon = field.icon;
             return (
               <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={field.label}>
                 <Paper
                   component={motion.div}
-                  initial={{ opacity: 0, y: 14 }}
+                  initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * .06 }}
+                  transition={{ delay: index * 0.06, duration: 0.3 }}
                   sx={{
                     ...panelSx,
                     height: '100%',
-                    minHeight: 174,
-                    p: { xs: 2.25, md: 2.5 },
-                    borderTop: `3px solid ${field.color}`,
-                    transition: 'transform .2s ease, box-shadow .2s ease',
+                    minHeight: 180,
+                    p: { xs: 2.5, md: 2.75 },
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justify: 'space-between',
+                    borderTop: `4px solid ${field.color}`,
+                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    cursor: 'pointer',
+                    position: 'relative',
+                    overflow: 'hidden',
                     '&:hover': {
-                      transform: 'translateY(-3px)',
-                      boxShadow: `0 18px 40px ${alpha(field.color, isDark ? .2 : .12)}`
-                    }
+                      transform: 'translateY(-6px)',
+                      boxShadow: isDark
+                        ? `0 18px 40px -5px ${alpha(field.color, 0.35)}, 0 0 20px ${alpha(field.color, 0.2)}`
+                        : `0 20px 45px -5px ${alpha(field.color, 0.25)}, 0 4px 14px ${alpha(field.color, 0.15)}`,
+                      borderTopColor: field.color,
+                      borderColor: alpha(field.color, 0.5),
+                      '& .metric-icon-box': {
+                        transform: 'scale(1.15) rotate(5deg)',
+                        bgcolor: alpha(field.color, isDark ? 0.3 : 0.2),
+                      },
+                      '& .metric-value': {
+                        color: field.color,
+                      },
+                    },
                   }}
                 >
                   <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={.7}>
+                    <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={0.8}>
                       {field.label}
                     </Typography>
-                    <Box sx={{ width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: 2.5, color: field.color, bgcolor: alpha(field.color, isDark ? .18 : .1) }}>
+                    <Box
+                      className="metric-icon-box"
+                      sx={{
+                        width: 44,
+                        height: 44,
+                        display: 'grid',
+                        placeItems: 'center',
+                        borderRadius: 2.5,
+                        color: field.color,
+                        bgcolor: alpha(field.color, isDark ? 0.18 : 0.1),
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                      }}
+                    >
                       <Icon fontSize="small" />
                     </Box>
                   </Stack>
-                  <Typography variant="h3" fontWeight={900} sx={{ mt: 3, letterSpacing: '-.05em', color: 'text.primary' }}>
-                    {field.loading ? '…' : field.value}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ mt: .5, display: 'block' }}>
-                    {field.helper}
-                  </Typography>
+
+                  <Box sx={{ mt: 2 }}>
+                    <Typography
+                      className="metric-value"
+                      variant="h3"
+                      fontWeight={900}
+                      sx={{ letterSpacing: '-.05em', color: 'text.primary', transition: 'color 0.25s ease' }}
+                    >
+                      {field.loading ? '…' : field.value}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', fontWeight: 600 }}>
+                      {field.helper}
+                    </Typography>
+                  </Box>
                 </Paper>
               </Grid>
             );
@@ -270,13 +413,29 @@ export default function AdminDashboard() {
 
       {/* Operations Status */}
       <Box>
-        <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={1}>Operations Status</Typography>
-        <Grid container spacing={2} sx={{ mt: 0.25, alignItems: 'stretch' }}>
+        <Typography variant="overline" color="text.secondary" fontWeight={800} letterSpacing={1.2}>
+          Operations Status
+        </Typography>
+        <Grid container spacing={2.5} sx={{ mt: 0.25, alignItems: 'stretch' }}>
           <Grid size={{ xs: 12, lg: 6 }}>
-            {statusCard('Product Status', 'Catalogue health at a glance', productsData?.length ?? 0, isProductsLoading, productStatuses)}
+            {statusCard(
+              'Product Status',
+              'Catalogue health at a glance',
+              productsData?.length ?? 0,
+              isProductsLoading,
+              productStatuses,
+              '#6366f1'
+            )}
           </Grid>
           <Grid size={{ xs: 12, lg: 6 }}>
-            {statusCard('RFQ Status', 'Buyer request pipeline', rfqList.length, isRfqsLoading, rfqStatuses)}
+            {statusCard(
+              'RFQ Status',
+              'Buyer request pipeline',
+              rfqList.length,
+              isRfqsLoading,
+              rfqStatuses,
+              '#f59e0b'
+            )}
           </Grid>
         </Grid>
       </Box>

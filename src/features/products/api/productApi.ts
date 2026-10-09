@@ -64,31 +64,44 @@ export interface CatalogImageUploadResponse {
   data?: { url?: string; storageKey?: string };
 }
 
-const normalizeProduct = (raw: any): Product => {
-  const rawVariants = raw.variants || raw.productVariants || [];
-  const syntheticVariants = rawVariants.length
-    ? rawVariants.map((v: any, idx: number) => ({
-        id: v.id ?? idx + 1,
-        name: v.name || v.unit || 'Standard',
-        sku: v.sku || `SKU-${raw.id}-${idx + 1}`,
-        price: Number(v.price ?? raw.price ?? 0),
-        discountPrice: Number(v.discountPrice ?? raw.originalPrice ?? v.price ?? raw.price ?? 0),
-        stock: Number(v.stock ?? raw.stock ?? 0),
-        isActive: parseBoolean(v.isActive, v.active, true),
-        displayOrder: Number(v.displayOrder ?? v.order ?? idx + 1),
-      }))
-    : [
-        {
-          id: raw.id ?? 1,
-          name: raw.unit || 'Standard',
-          sku: raw.sku || `SKU-${raw.id || '1'}`,
-          price: Number(raw.price ?? 0),
-          discountPrice: Number(raw.originalPrice ?? raw.price ?? 0),
-          stock: Number(raw.stock ?? 0),
-          isActive: parseBoolean(raw.active, raw.isActive, true),
-          displayOrder: 1,
-        },
-      ];
+const normalizeProduct = (raw: any, fallbackVariants?: VariantRequest[]): Product => {
+  const rawVariants = raw.variants || raw.productVariants || raw.variantList || [];
+
+  let variantsToUse: any[] = [];
+
+  if (Array.isArray(rawVariants) && rawVariants.length > 0) {
+    variantsToUse = rawVariants;
+  } else if (Array.isArray(fallbackVariants) && fallbackVariants.length > 0) {
+    variantsToUse = fallbackVariants;
+  }
+
+  let syntheticVariants: any[] = [];
+
+  if (variantsToUse.length > 0) {
+    syntheticVariants = variantsToUse.map((v: any, idx: number) => ({
+      id: v.id ?? idx + 1,
+      name: v.name || v.title || v.unit || `Variant #${idx + 1}`,
+      sku: v.sku || `SKU-${raw.id || '1'}-${idx + 1}`,
+      price: Number(v.price ?? raw.price ?? 0),
+      discountPrice: Number(v.discountPrice ?? v.originalPrice ?? raw.originalPrice ?? v.price ?? raw.price ?? 0),
+      stock: Number(v.stock ?? v.quantity ?? raw.stock ?? 0),
+      isActive: parseBoolean(v.isActive, v.active, true),
+      displayOrder: Number(v.displayOrder ?? v.order ?? idx + 1),
+    }));
+  } else {
+    syntheticVariants = [
+      {
+        id: raw.id ?? 1,
+        name: raw.unit || 'Standard',
+        sku: raw.sku || `SKU-${raw.id || '1'}`,
+        price: Number(raw.price ?? 0),
+        discountPrice: Number(raw.originalPrice ?? raw.price ?? 0),
+        stock: Number(raw.stock ?? 0),
+        isActive: parseBoolean(raw.active, raw.isActive, true),
+        displayOrder: 1,
+      },
+    ];
+  }
 
   const firstGalleryImage =
     Array.isArray(raw.images) && raw.images.length > 0
@@ -168,19 +181,37 @@ const normalizeProductList = (response: any): Product[] => {
   const raw = Array.isArray(response)
     ? response
     : response?.data || response?.content || response?.products || response?.items || [];
-  return (raw as any[]).map(normalizeProduct);
+  return (raw as any[]).map((item) => normalizeProduct(item));
 };
+
+const formatVariantForApi = (v: VariantRequest, idx: number) => ({
+  id: v.id,
+  name: v.name?.trim() || `Variant #${idx + 1}`,
+  title: v.name?.trim() || `Variant #${idx + 1}`,
+  unit: v.name?.trim() || 'unit',
+  sku: v.sku?.trim() || `SKU-${idx + 1}`,
+  price: Number(v.price ?? 0),
+  discountPrice: v.discountPrice !== undefined && v.discountPrice !== null ? Number(v.discountPrice) : undefined,
+  originalPrice: v.discountPrice !== undefined && v.discountPrice !== null ? Number(v.discountPrice) : Number(v.price ?? 0),
+  stock: Number(v.stock ?? 0),
+  quantity: Number(v.stock ?? 0),
+  active: parseBoolean(v.isActive, true),
+  isActive: parseBoolean(v.isActive, true),
+  displayOrder: Number(v.displayOrder ?? idx + 1),
+  order: Number(v.displayOrder ?? idx + 1),
+});
 
 /** Build the multipart/form-data payload for create/update product.
  *  Matches: title/name, description, price, stock, unit, categoryId, subcategoryId,
- *  active, trending, bestSeller, file/image/mainImage, images[] (gallery).
+ *  active, trending, bestSeller, file/image/mainImage, images[] (gallery), variants.
  */
 const buildProductFormData = (
   product: ProductRequest,
   imageFile?: File,
   galleryFiles?: File[],
 ): FormData => {
-  const firstVariant = product.variants[0];
+  const firstVariant = product.variants?.[0];
+  const formattedVariants = (product.variants || []).map(formatVariantForApi);
   const fd = new FormData();
 
   // Core product fields — send both 'title' and 'name' as backend accepts either
@@ -193,6 +224,23 @@ const buildProductFormData = (
   fd.append('originalPrice', String(firstVariant?.discountPrice ?? firstVariant?.price ?? 0));
   fd.append('stock', String(firstVariant?.stock ?? 0));
   fd.append('unit', firstVariant?.name?.trim() || 'unit');
+
+  // Send full variants array in FormData
+  const variantsJson = JSON.stringify(formattedVariants);
+  fd.append('variants', variantsJson);
+  fd.append('productVariants', variantsJson);
+  fd.append('variantList', variantsJson);
+
+  formattedVariants.forEach((v, i) => {
+    fd.append(`variants[${i}].name`, v.name);
+    fd.append(`variants[${i}].sku`, v.sku);
+    fd.append(`variants[${i}].price`, String(v.price));
+    if (v.discountPrice !== undefined) fd.append(`variants[${i}].discountPrice`, String(v.discountPrice));
+    fd.append(`variants[${i}].stock`, String(v.stock));
+    fd.append(`variants[${i}].isActive`, String(v.isActive));
+    fd.append(`variants[${i}].active`, String(v.isActive));
+    fd.append(`variants[${i}].displayOrder`, String(v.displayOrder));
+  });
 
   // Category / SubCategory
   fd.append('categoryId', String(product.categoryId));
@@ -255,7 +303,8 @@ const buildProductFormData = (
 
 /** Build JSON body for when no files are included (update without image change). */
 const buildProductJsonBody = (product: ProductRequest) => {
-  const firstVariant = product.variants[0];
+  const firstVariant = product.variants?.[0];
+  const formattedVariants = (product.variants || []).map(formatVariantForApi);
   const sId = product.storeId ? Number(product.storeId) : null;
   const activeVal = parseBoolean(product.isActive, product.active, true);
   const trendingVal = parseBoolean(product.isTrending, product.trending);
@@ -299,6 +348,11 @@ const buildProductJsonBody = (product: ProductRequest) => {
     store: sId ? String(sId) : null,
     storeType: sId ? String(sId) : null,
     ...(product.mainImageUrl?.trim() ? { mainImageUrl: product.mainImageUrl.trim() } : {}),
+
+    // Include variants in JSON body
+    variants: formattedVariants,
+    productVariants: formattedVariants,
+    variantList: formattedVariants,
   };
 };
 
@@ -456,7 +510,7 @@ export const productApi = baseApiWithAuth.injectEndpoints({
         }
 
         if (!res.error) {
-          return { data: normalizeProduct(res.data) };
+          return { data: normalizeProduct(res.data, product.variants) };
         }
 
         if (image || galleryFiles?.length) {
@@ -477,7 +531,7 @@ export const productApi = baseApiWithAuth.injectEndpoints({
             }
           }
           if (!fdRes.error) {
-            return { data: normalizeProduct(fdRes.data) };
+            return { data: normalizeProduct(fdRes.data, product.variants) };
           }
         }
 
@@ -511,7 +565,7 @@ export const productApi = baseApiWithAuth.injectEndpoints({
         }
 
         if (!res.error) {
-          return { data: normalizeProduct(res.data) };
+          return { data: normalizeProduct(res.data, product.variants) };
         }
 
         if (image || galleryFiles?.length) {
@@ -532,7 +586,7 @@ export const productApi = baseApiWithAuth.injectEndpoints({
             }
           }
           if (!fdRes.error) {
-            return { data: normalizeProduct(fdRes.data) };
+            return { data: normalizeProduct(fdRes.data, product.variants) };
           }
         }
 

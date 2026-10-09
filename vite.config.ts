@@ -27,4 +27,13 @@ export default defineConfig({
     global: 'window',
     __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production'),
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://api.kfpclexports.com',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 });

@@ -91,13 +91,20 @@ const buildSubCategoryFormData = (subCategory: SubCategoryRequest, image: File):
   fd.append('name', subCategory.name);
   fd.append('description', subCategory.description || '');
   fd.append('categoryId', String(subCategory.categoryId));
+  fd.append('category_id', String(subCategory.categoryId));
+  fd.append('category', String(subCategory.categoryId));
+  fd.append('subCategoryCategoryId', String(subCategory.categoryId));
   // Order — backend accepts either name
   fd.append('displayOrder', String(order));
+  fd.append('order', String(order));
   fd.append('discount', String(subCategory.discount ?? 0));
   // Status — backend uses 'active'
+  fd.append('active', String(subCategory.isActive));
   fd.append('isActive', String(subCategory.isActive));
   // Image — try all known field names
   fd.append('image', image);
+  fd.append('file', image);
+  fd.append('subCategoryImage', image);
   return fd;
 };
 
@@ -108,6 +115,9 @@ const buildSubCategoryJsonBody = (subCategory: SubCategoryRequest) => {
     name: subCategory.name,
     description: subCategory.description || '',
     categoryId: subCategory.categoryId,
+    category_id: subCategory.categoryId,
+    category: subCategory.categoryId,
+    subCategoryCategoryId: subCategory.categoryId,
     displayOrder: order,
     order,
     discount: subCategory.discount ?? 0,
@@ -141,6 +151,7 @@ export const subCategoryApi = baseApiWithAuth.injectEndpoints({
       },
       providesTags: (result, error, categoryId) => [
         { type: 'SubCategory' as any, id: `cat-${categoryId}` },
+        'SubCategory' as any,
       ],
     }),
 
@@ -148,7 +159,7 @@ export const subCategoryApi = baseApiWithAuth.injectEndpoints({
     getSubCategoryById: builder.query<SubCategory, number>({
       query: (id) => ({ url: `/api/admin/subcategories/detail/${id}` }),
       transformResponse: normalizeSubCategory,
-      providesTags: (result, error, id) => [{ type: 'SubCategory' as any, id }],
+      providesTags: (result, error, id) => [{ type: 'SubCategory' as any, id }, 'SubCategory' as any],
     }),
 
     // 4.3 Get All Subcategories
@@ -187,9 +198,10 @@ export const subCategoryApi = baseApiWithAuth.injectEndpoints({
           : buildSubCategoryJsonBody(subCategory),
       }),
       transformResponse: normalizeSubCategory,
-      invalidatesTags: (result, error, { id }) => [
+      invalidatesTags: (result, error, { id, subCategory }) => [
         'SubCategory' as any,
         { type: 'SubCategory' as any, id },
+        { type: 'SubCategory' as any, id: `cat-${subCategory.categoryId}` },
       ],
     }),
 

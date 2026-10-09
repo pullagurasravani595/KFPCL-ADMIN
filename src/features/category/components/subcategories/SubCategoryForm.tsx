@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState, useEffect, type ChangeEvent } from 'react';
 import {
   Box,
   TextField,
@@ -8,11 +8,16 @@ import {
   FormControlLabel,
   IconButton,
   Typography,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
 } from '@mui/material';
 import {
   useCreateSubCategoryMutation,
   useUpdateSubCategoryMutation,
 } from '../api/subCategoryApi';
+import { useGetCategoriesQuery } from '../api/categoryApi';
 import { toast } from '../../../../components/toast/ToastContainer';
 
 import {
@@ -29,6 +34,38 @@ interface Props {
 }
 
 export default function SubCategoryForm({ initialData, categoryId, onSave, onClose }: Props) {
+  const { data: categories = [] } = useGetCategoriesQuery();
+
+  const getInitialCategoryId = () => {
+    if (initialData) {
+      const catId =
+        initialData.categoryId ??
+        initialData.category_id ??
+        initialData.subCategoryCategoryId ??
+        (typeof initialData.category === 'object' ? initialData.category?.id : typeof initialData.category === 'number' ? initialData.category : 0);
+      if (catId && Number(catId) > 0) return Number(catId);
+    }
+    if (categoryId && Number(categoryId) > 0) return Number(categoryId);
+    return 0;
+  };
+
+  const [selectedCatId, setSelectedCatId] = useState<number>(getInitialCategoryId);
+
+  useEffect(() => {
+    if ((!selectedCatId || selectedCatId === 0) && categories.length > 0) {
+      if (initialData?.categoryName || initialData?.category_name) {
+        const nameMatch = categories.find(
+          (c) => c.name?.trim().toLowerCase() === (initialData.categoryName || initialData.category_name)?.trim().toLowerCase(),
+        );
+        if (nameMatch) {
+          setSelectedCatId(nameMatch.id);
+          return;
+        }
+      }
+      setSelectedCatId(categories[0].id);
+    }
+  }, [categories, selectedCatId, initialData]);
+
   const initialFormData = {
     name: initialData?.name || '',
     description: initialData?.description || '',
@@ -66,14 +103,18 @@ export default function SubCategoryForm({ initialData, categoryId, onSave, onClo
 
   const handleSubmit = async () => {
     try {
+      if (!selectedCatId || selectedCatId === 0) {
+        toast.error('Please select a category for this subcategory');
+        return;
+      }
+
       const payload = {
         name: formData.name,
         description: formData.description,
         displayOrder: formData.displayOrder,
         discount: formData.discount,
-        categoryId,
+        categoryId: selectedCatId,
         isActive: formData.isActive,
-        // Always send existing imageUrl so backend preserves it when no new file is uploaded
         imageUrl: formData.imageUrl || null,
         videoUrl: formData.videoUrl || null,
       };
@@ -121,6 +162,21 @@ export default function SubCategoryForm({ initialData, categoryId, onSave, onClo
   return (
     <Box mt={1}>
       <Stack spacing={2}>
+        <FormControl fullWidth required error={!selectedCatId}>
+          <InputLabel>Category</InputLabel>
+          <Select
+            value={selectedCatId || ''}
+            onChange={(e) => setSelectedCatId(Number(e.target.value))}
+            label="Category"
+          >
+            {categories.map((cat) => (
+              <MenuItem key={cat.id} value={cat.id}>
+                {cat.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+
         <TextField
           label="Name"
           name="name"
@@ -145,7 +201,20 @@ export default function SubCategoryForm({ initialData, categoryId, onSave, onClo
           type="number"
           value={formData.displayOrder}
           onChange={handleChange}
+          onWheel={(e) => (e.target as HTMLInputElement).blur()}
+          inputProps={{
+            onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+          }}
           fullWidth
+          sx={{
+            '& input[type=number]': {
+              MozAppearance: 'textfield',
+            },
+            '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button': {
+              WebkitAppearance: 'none',
+              margin: 0,
+            },
+          }}
         />
 
         <TextField
@@ -154,7 +223,20 @@ export default function SubCategoryForm({ initialData, categoryId, onSave, onClo
           type="number"
           value={formData.discount}
           onChange={handleChange}
+          onWheel={(e) => (e.target as HTMLInputElement).blur()}
+          inputProps={{
+            onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+          }}
           fullWidth
+          sx={{
+            '& input[type=number]': {
+              MozAppearance: 'textfield',
+            },
+            '& input[type=number]::-webkit-outer-spin-button, & input[type=number]::-webkit-inner-spin-button': {
+              WebkitAppearance: 'none',
+              margin: 0,
+            },
+          }}
         />
 
         <Box
